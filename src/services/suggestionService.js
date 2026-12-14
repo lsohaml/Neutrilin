@@ -1,14 +1,15 @@
 const { calculateCalorieTarget } = require('../utils/calorieEngine');
 const { getNutrientFlags } = require('../data/nutrientRules');
-
-function dayStart(date = new Date()) {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-}
+const { toDayStart } = require('../utils/dates');
+const { serviceUnavailable, tooManyRequests, unprocessable } = require('../utils/errors');
 
 function parseSuggestions(text) {
   const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
   const parsed = JSON.parse(cleaned);
-  if (!Array.isArray(parsed.suggestions) || !parsed.suggestions.every((item) => typeof item.suggestion === 'string' && typeof item.why === 'string')) {
+  if (
+    !Array.isArray(parsed.suggestions) ||
+    !parsed.suggestions.every((item) => typeof item.suggestion === 'string' && typeof item.why === 'string')
+  ) {
     throw new Error('The AI response did not use the requested format.');
   }
   return parsed.suggestions.slice(0, 4);
@@ -29,46 +30,56 @@ User data:
 
 function createSuggestionService({ prisma, ai, now = () => new Date() }) {
   const recentRequests = new Map();
+
   return {
     async getTodaySuggestions(userId) {
-      const today = dayStart(now());
+      const currentTime = now();
+      const today = toDayStart(currentTime);
+
       const [profile, goal, dailyLog, conditions] = await Promise.all([
         prisma.profile.findUnique({ where: { userId } }),
         prisma.weightGoal.findUnique({ where: { userId } }),
         prisma.dailyLog.findUnique({ where: { userId_date: { userId, date: today } } }),
         prisma.medicalCondition.findMany({ where: { userId }, orderBy: { name: 'asc' } }),
       ]);
+
       if (!profile?.age || !profile?.sexForCalculation) {
-        const error = new Error('Complete your profile with age and sex for calculation before requesting suggestions.');
-        error.status = 422;
-        throw error;
+        throw unprocessable('Complete your profile with age and sex for calculation before requesting suggestions.');
       }
 
-      const cached = await prisma.suggestionCache.findUnique({ where: { userId_date: { userId, date: today } } });
-      if (cached?.expiresAt > now()) return { suggestions: JSON.parse(cached.suggestionsJson), cached: true };
+      const cached = await prisma.suggestionCache.findUnique({
+        where: { userId_date: { userId, date: today } },
+      });
+      if (cached?.expiresAt > currentTime) {
+        try {
+          return { suggestions: JSON.parse(cached.suggestionsJson), cached: true };
+        } catch {
+          // Corrupt cache entry falls through to regenerate cleanly.
+        }
+      }
 
       const previousRequest = recentRequests.get(userId);
-      if (previousRequest && now().getTime() - previousRequest < 60_000) {
-        const error = new Error('Please wait a minute before requesting another fresh suggestion.');
-        error.status = 429;
-        throw error;
+      if (previousRequest && currentTime.getTime() - previousRequest < 60_000) {
+        throw tooManyRequests('Please wait a minute before requesting another fresh suggestion.');
       }
       if (!ai) {
-        const error = new Error('AI suggestions are not configured yet. Add GEMINI_API_KEY to the server environment.');
-        error.status = 503;
-        throw error;
+        throw serviceUnavailable('AI suggestions are not configured yet. Add GEMINI_API_KEY to the server environment.');
       }
 
-      recentRequests.set(userId, now().getTime());
+      recentRequests.set(userId, currentTime.getTime());
       const target = calculateCalorieTarget(profile, goal);
-      const responseText = await ai.generate(buildPrompt({ profile, dailyLog, target, flags: getNutrientFlags(conditions) }));
+      const responseText = await ai.generate(
+        buildPrompt({ profile, dailyLog, target, flags: getNutrientFlags(conditions) }),
+      );
       const suggestions = parseSuggestions(responseText);
-      const expiresAt = new Date(now().getTime() + 6 * 60 * 60 * 1000);
+      const expiresAt = new Date(currentTime.getTime() + 6 * 60 * 60 * 1000);
+
       await prisma.suggestionCache.upsert({
         where: { userId_date: { userId, date: today } },
         update: { suggestionsJson: JSON.stringify(suggestions), expiresAt },
         create: { userId, date: today, suggestionsJson: JSON.stringify(suggestions), expiresAt },
       });
+
       return { suggestions, cached: false };
     },
   };

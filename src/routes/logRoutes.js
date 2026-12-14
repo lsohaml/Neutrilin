@@ -7,6 +7,7 @@ function createLogRoutes(controller) {
   router.post('/', controller.createLog);
   router.get('/', controller.getLogs);
   router.get('/summary', controller.getSummary);
+  router.delete('/:id', controller.deleteLog);
   return router;
 }
 

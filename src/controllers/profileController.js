@@ -1,51 +1,56 @@
 const { z } = require('zod');
 const { calculateBmi } = require('../utils/bmi');
+const { conflict, notFoundError } = require('../utils/errors');
+const { parseWithSchema } = require('../utils/validation');
 
 const activityLevels = ['sedentary', 'lightly_active', 'moderately_active', 'very_active', 'extra_active'];
 
 const profileSchema = z.object({
-  heightCm: z.coerce.number().min(80).max(250),
-  currentWeightKg: z.coerce.number().min(25).max(400),
+  heightCm: z.coerce.number().min(80, 'Height must be between 80 and 250 cm.').max(250, 'Height must be between 80 and 250 cm.'),
+  currentWeightKg: z.coerce.number().min(25, 'Weight must be between 25 and 400 kg.').max(400, 'Weight must be between 25 and 400 kg.'),
   activityLevel: z.enum(activityLevels),
-  age: z.coerce.number().int().min(18).max(120).optional(),
+  age: z.coerce.number().int().min(18, 'Age must be between 18 and 120.').max(120, 'Age must be between 18 and 120.').optional(),
   sexForCalculation: z.enum(['female', 'male']).optional(),
 });
 
 const conditionSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1, 'Condition name is required.').max(100),
   notes: z.string().trim().max(1000).optional(),
 });
 
 const medicalRecordSchema = z.object({
-  medicalRecord: z.string().trim().min(10).max(10000),
+  medicalRecord: z.string().trim().min(10, 'Medical record must be at least 10 characters.').max(10000),
 });
 
-const goalSchema = z.object({
-  targetWeightKg: z.coerce.number().min(25).max(400).optional(),
-  targetBmi: z.coerce.number().min(12).max(60).optional(),
-  targetDate: z.coerce.date().optional(),
-}).refine((goal) => goal.targetWeightKg !== undefined || goal.targetBmi !== undefined, {
-  message: 'Set a target weight or target BMI.',
-}).refine((goal) => !goal.targetDate || goal.targetDate >= new Date(new Date().toDateString()), {
-  message: 'Target date must be today or later.',
-});
-
-function validationError(res, error, message) {
-  if (error instanceof z.ZodError) {
-    return res.status(400).json({ error: message, details: z.treeifyError(error) });
-  }
-  return null;
-}
+const goalSchema = z
+  .object({
+    targetWeightKg: z.coerce.number().min(25).max(400).optional(),
+    targetBmi: z.coerce.number().min(12).max(60).optional(),
+    targetDate: z.coerce.date().optional(),
+  })
+  .refine((goal) => goal.targetWeightKg !== undefined || goal.targetBmi !== undefined, {
+    message: 'Set a target weight or target BMI.',
+  })
+  .refine((goal) => !goal.targetDate || goal.targetDate >= new Date(new Date().toDateString()), {
+    message: 'Target date must be today or later.',
+  });
 
 function formatProfile(profile) {
   return profile && { ...profile, bmi: calculateBmi(profile.currentWeightKg, profile.heightCm) };
 }
 
+/**
+ * Creates profile, medical-condition, and weight-goal route handlers.
+ */
 function createProfileController(prisma) {
   return {
     async saveProfile(req, res, next) {
       try {
-        const data = profileSchema.parse(req.body);
+        const data = parseWithSchema(
+          profileSchema,
+          req.body,
+          'Enter a height, weight, and activity level within the supported ranges.',
+        );
         const profile = await prisma.profile.upsert({
           where: { userId: req.user.id },
           update: data,
@@ -53,7 +58,6 @@ function createProfileController(prisma) {
         });
         return res.status(200).json({ profile: formatProfile(profile) });
       } catch (error) {
-        if (validationError(res, error, 'Enter a height, weight, and activity level within the supported ranges.')) return;
         return next(error);
       }
     },
@@ -73,21 +77,30 @@ function createProfileController(prisma) {
 
     async addMedicalCondition(req, res, next) {
       try {
-        const data = conditionSchema.parse(req.body);
-        const condition = await prisma.medicalCondition.create({ data: { userId: req.user.id, ...data } });
+        const data = parseWithSchema(
+          conditionSchema,
+          req.body,
+          'Enter a medical-condition name and optional notes.',
+        );
+        const condition = await prisma.medicalCondition.create({
+          data: { userId: req.user.id, ...data },
+        });
         return res.status(201).json({ medicalCondition: condition });
       } catch (error) {
-        if (validationError(res, error, 'Enter a medical-condition name and optional notes.')) return;
         return next(error);
       }
     },
 
     async saveMedicalRecord(req, res, next) {
       try {
-        const { medicalRecord } = medicalRecordSchema.parse(req.body);
+        const { medicalRecord } = parseWithSchema(
+          medicalRecordSchema,
+          req.body,
+          'Enter a medical record between 10 and 10,000 characters.',
+        );
         const existingProfile = await prisma.profile.findUnique({ where: { userId: req.user.id } });
         if (!existingProfile) {
-          return res.status(409).json({ error: 'Save your basic profile before adding a medical record.' });
+          throw conflict('Save your basic profile before adding a medical record.');
         }
         const profile = await prisma.profile.update({
           where: { userId: req.user.id },
@@ -95,15 +108,18 @@ function createProfileController(prisma) {
         });
         return res.status(200).json({ medicalRecord: profile.medicalRecord });
       } catch (error) {
-        if (validationError(res, error, 'Enter a medical record between 10 and 10,000 characters.')) return;
         return next(error);
       }
     },
 
     async deleteMedicalCondition(req, res, next) {
       try {
-        const condition = await prisma.medicalCondition.findFirst({ where: { id: req.params.id, userId: req.user.id } });
-        if (!condition) return res.status(404).json({ error: 'Medical condition not found.' });
+        const condition = await prisma.medicalCondition.findFirst({
+          where: { id: req.params.id, userId: req.user.id },
+        });
+        if (!condition) {
+          throw notFoundError('Medical condition not found.');
+        }
         await prisma.medicalCondition.delete({ where: { id: condition.id } });
         return res.status(204).send();
       } catch (error) {
@@ -113,7 +129,11 @@ function createProfileController(prisma) {
 
     async saveGoal(req, res, next) {
       try {
-        const parsed = goalSchema.parse(req.body);
+        const parsed = parseWithSchema(
+          goalSchema,
+          req.body,
+          'Set a realistic target weight or BMI and an optional future target date.',
+        );
         const data = {
           targetWeightKg: parsed.targetWeightKg ?? null,
           targetBmi: parsed.targetBmi ?? null,
@@ -126,7 +146,6 @@ function createProfileController(prisma) {
         });
         return res.status(200).json({ goal });
       } catch (error) {
-        if (validationError(res, error, 'Set a realistic target weight or BMI and an optional future target date.')) return;
         return next(error);
       }
     },

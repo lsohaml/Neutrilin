@@ -4,9 +4,13 @@ Demo health-assistant API. It stores account and health-profile data, so it is d
 
 ## Prompt 1 setup
 
-1. Copy `.env.example` to `.env` and replace the placeholder values.
-2. Create a PostgreSQL database, then run `npm run prisma:migrate -- --name init`.
-3. Run `npm run prisma:generate` and `npm run dev`.
+For this local setup, the `.env` file, PostgreSQL database, and dependencies are already configured. From the repository root, start PostgreSQL if needed, apply pending migrations, and run both the API and website with:
+
+```sh
+npm run dev
+```
+
+Open the local website URL printed by the command. To configure a fresh checkout, first copy `.env.example` to `.env`, set a unique `JWT_SECRET` and valid `DATABASE_URL`, install root and `NutriGuide` dependencies with `npm install`, and initialize the database.
 
 Available endpoints:
 
@@ -23,13 +27,15 @@ Available endpoints:
 - `GET /suggestions` for cached, data-grounded AI wellness suggestions (requires `GEMINI_API_KEY`)
 - `POST /logs`, `GET /logs?date=`, and `GET /logs/summary?date=` for manual meal logging and calorie budget tracking
 
-Food entries are manual estimates for now. The `FoodEntry` model is the extension point for a future food-database or barcode lookup.
+The `FoodEntry` model stores each reviewed food estimate with its calorie total.
+
+The Neutrilin frontend in `NutriGuide/` estimates a logged portion: enter a food and amount, review the AI-interpreted grams and USDA FoodData Central matches, then choose one before it is added to the log. The API uses Gemini to interpret portions and USDA FoodData Central to supply calorie values. Estimates can vary with preparation and portion size. Set `GEMINI_API_KEY` and `USDA_API_KEY` in the API environment; `DEMO_KEY` is provided only for initial USDA API exploration and has lower rate limits.
 
 Progress endpoints: `POST /progress/weight` logs a periodic weight; `GET /progress` returns the history and a clearly labeled, simple time-to-goal illustration.
 
 ## Deployment configuration
 
-Deploy the API and UI separately. Set `CORS_ORIGIN` on the API to the deployed NutriGuide URL, and set `VITE_API_BASE_URL` in the frontend to the deployed API URL. Use the respective `.env.example` files as starting points; never place server secrets in the frontend environment.
+Deploy the API and UI separately. Set `CORS_ORIGIN` on the API to the deployed Neutrilin website URL, and set `VITE_API_BASE_URL` in the frontend to the deployed API URL. Use the respective `.env.example` files as starting points; never place server secrets in the frontend environment.
 
 ### Recommended production deployment
 

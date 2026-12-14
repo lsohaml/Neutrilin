@@ -1,2 +1,131 @@
-import React,{useEffect,useState} from 'react'; import {api} from '../api';
-export default function Insights(){const [s,setS]=useState(null),[flags,setFlags]=useState(null),[err,setErr]=useState('');async function load(){try{const [a,b]=await Promise.all([api('/suggestions'),api('/nutrient-flags')]);setS(a);setFlags(b)}catch(e){setErr(e.message)}}useEffect(()=>{load()},[]);return <div><h2 className="text-3xl font-bold text-slate-800">Insights</h2><p className="text-slate-500 mb-8">Information returned by the Neutrilin API.</p>{err&&<div className="p-4 rounded-2xl bg-amber-50 text-amber-800 mb-5">{err}</div>}<section className="bg-white rounded-3xl p-7 border border-slate-100"><h3 className="text-xl font-bold">AI suggestions</h3>{s?.suggestions?.map((x,i)=><div key={i} className="mt-4 p-4 bg-slate-50 rounded-2xl">{typeof x==='string'?x:x.text||JSON.stringify(x)}</div>)}{!s&& !err&&<p className="text-slate-400 mt-3">Loading…</p>}<p className="text-xs text-slate-400 mt-5">General wellness information, not medical advice.</p></section><section className="bg-white rounded-3xl p-7 border border-slate-100 mt-5"><h3 className="text-xl font-bold">Nutrition considerations</h3>{flags?.flags?.length?flags.flags.map((x,i)=><div key={i} className="mt-3 p-4 bg-slate-50 rounded-2xl">{typeof x==='string'?x:JSON.stringify(x)}</div>):<p className="text-slate-400 mt-3">No flags returned.</p>}</section></div>}
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Card from '../components/Card';
+import { api } from '../api';
+
+export default function Insights() {
+  const [suggestionsRes, setSuggestionsRes] = useState(null);
+  const [flagsRes, setFlagsRes] = useState(null);
+  const [suggestionErr, setSuggestionErr] = useState(null);
+  const [flagsErr, setFlagsErr] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchInsights() {
+      const [sugResult, flagResult] = await Promise.allSettled([
+        api('/suggestions'),
+        api('/nutrient-flags'),
+      ]);
+      if (cancelled) return;
+
+      if (sugResult.status === 'fulfilled') {
+        setSuggestionsRes(sugResult.value);
+        setSuggestionErr(null);
+      } else {
+        setSuggestionErr({
+          message: sugResult.reason?.message || 'Unable to load AI suggestions.',
+          status: sugResult.reason?.status || 0,
+        });
+      }
+
+      if (flagResult.status === 'fulfilled') {
+        setFlagsRes(flagResult.value);
+        setFlagsErr('');
+      } else {
+        setFlagsErr(flagResult.reason?.message || 'Unable to load nutrition considerations.');
+      }
+
+      setLoading(false);
+    }
+
+    fetchInsights();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div>
+        <h2 className="text-3xl font-bold text-slate-900">Insights</h2>
+        <p className="text-slate-500 mt-1">Data-grounded wellness guidance from the Neutrilin API.</p>
+      </div>
+
+      <Card
+        title="AI wellness suggestions"
+        subtitle={suggestionsRes?.cached ? 'Showing today’s cached suggestions.' : 'Grounded in your profile and daily log.'}
+      >
+        {loading && <p className="text-sm text-slate-400">Loading…</p>}
+
+        {suggestionErr && (
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100 text-amber-900 text-sm flex flex-wrap items-center justify-between gap-3">
+            <span>{suggestionErr.message}</span>
+            {suggestionErr.status === 422 && (
+              <Link to="/profile" className="font-bold underline text-amber-950">
+                Complete profile
+              </Link>
+            )}
+          </div>
+        )}
+
+        {suggestionsRes?.suggestions?.length > 0 && (
+          <div className="space-y-3">
+            {suggestionsRes.suggestions.map((item, idx) => (
+              <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                <p className="font-semibold text-slate-900">
+                  {typeof item === 'string' ? item : item.suggestion}
+                </p>
+                {item.why && <p className="text-sm text-slate-600 mt-1">{item.why}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <p className="text-xs text-slate-400 mt-5">
+          {suggestionsRes?.disclaimer || 'General wellness information, not medical advice.'}
+        </p>
+      </Card>
+
+      <Card
+        title="Nutrition considerations"
+        subtitle="Conservative reference notes based on conditions you entered in your profile."
+      >
+        {flagsErr && (
+          <div className="p-4 rounded-2xl bg-red-50 text-red-700 text-sm">{flagsErr}</div>
+        )}
+
+        {flagsRes?.flags?.length ? (
+          <div className="space-y-4">
+            {flagsRes.flags.map((entry, idx) => (
+              <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                <p className="text-sm font-bold text-slate-900">{entry.condition}</p>
+                <div className="mt-2 space-y-2">
+                  {(entry.considerations || []).map((consideration, cIdx) => (
+                    <div key={cIdx} className="text-sm">
+                      <span className="font-semibold text-emerald-800">{consideration.nutrient}: </span>
+                      <span className="text-slate-600">{consideration.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          !loading && (
+            <p className="text-slate-400 text-sm">
+              No considerations returned. You can add self-reported conditions in{' '}
+              <Link to="/profile" className="text-emerald-700 font-semibold underline">
+                Profile
+              </Link>
+              .
+            </p>
+          )
+        )}
+
+        {flagsRes?.disclaimer && <p className="text-xs text-slate-400 mt-5">{flagsRes.disclaimer}</p>}
+      </Card>
+    </div>
+  );
+}

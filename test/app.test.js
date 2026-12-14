@@ -13,9 +13,14 @@ const goals = new Map();
 const foodEntries = [];
 const weightEntries = [];
 let nextConditionId = 1;
+
 const prisma = {
   user: {
-    findUnique: async ({ where: { email } }) => users.get(email) || null,
+    findUnique: async ({ where: { email, id } }) => {
+      if (email) return users.get(email) || null;
+      if (id) return [...users.values()].find((user) => user.id === id) || null;
+      return null;
+    },
     create: async ({ data }) => {
       const user = { id: `user-${users.size + 1}`, ...data, createdAt };
       users.set(user.email, user);
@@ -67,17 +72,42 @@ const prisma = {
       foodEntries.push(entry);
       return entry;
     },
-    findMany: async ({ where: { userId, loggedAt } }) => foodEntries.filter((entry) => entry.userId === userId && (!loggedAt || (entry.loggedAt >= loggedAt.gte && entry.loggedAt < loggedAt.lt))),
+    findMany: async ({ where: { userId, loggedAt } }) =>
+      foodEntries.filter(
+        (entry) =>
+          entry.userId === userId &&
+          (!loggedAt || (entry.loggedAt >= loggedAt.gte && entry.loggedAt < loggedAt.lt)),
+      ),
+    findFirst: async ({ where: { id, userId } }) =>
+      foodEntries.find((entry) => entry.id === id && entry.userId === userId) || null,
+    delete: async ({ where: { id } }) => {
+      const index = foodEntries.findIndex((entry) => entry.id === id);
+      if (index === -1) return null;
+      return foodEntries.splice(index, 1)[0];
+    },
   },
   weightEntry: {
     upsert: async ({ where: { userId_recordedAt: { userId, recordedAt } }, update, create }) => {
-      const existing = weightEntries.find((entry) => entry.userId === userId && entry.recordedAt.getTime() === recordedAt.getTime());
-      if (existing) { Object.assign(existing, update); return existing; }
+      const existing = weightEntries.find(
+        (entry) => entry.userId === userId && entry.recordedAt.getTime() === recordedAt.getTime(),
+      );
+      if (existing) {
+        Object.assign(existing, update);
+        return existing;
+      }
       const entry = { id: `weight-${weightEntries.length + 1}`, ...create, createdAt };
       weightEntries.push(entry);
       return entry;
     },
-    findMany: async ({ where: { userId } }) => weightEntries.filter((entry) => entry.userId === userId).sort((a, b) => a.recordedAt - b.recordedAt),
+    findMany: async ({ where: { userId } }) =>
+      weightEntries.filter((entry) => entry.userId === userId).sort((a, b) => a.recordedAt - b.recordedAt),
+    findFirst: async ({ where: { id, userId } }) =>
+      weightEntries.find((entry) => entry.id === id && entry.userId === userId) || null,
+    delete: async ({ where: { id } }) => {
+      const index = weightEntries.findIndex((entry) => entry.id === id);
+      if (index === -1) return null;
+      return weightEntries.splice(index, 1)[0];
+    },
   },
   suggestionCache: {
     findUnique: async () => null,
@@ -91,21 +121,64 @@ test('health endpoint reports OK', async () => {
   const response = await request(app).get('/health');
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, { status: 'ok' });
+  assert.ok(response.headers['x-request-id']);
 });
 
-test('users can sign up and use a protected route', async () => {
-  const signup = await request(app).post('/auth/signup').send({ email: 'Test@Example.com', password: 'safe-password' });
+test('users can sign up, log in, check session, and reject invalid credentials', async () => {
+  const invalidSignup = await request(app)
+    .post('/auth/signup')
+    .send({ email: 'not-an-email', password: 'short' });
+  assert.equal(invalidSignup.status, 400);
+  assert.equal(invalidSignup.body.code, 'VALIDATION_ERROR');
+  assert.ok(invalidSignup.body.details.fieldErrors.email);
+  assert.ok(invalidSignup.body.details.fieldErrors.password);
+
+  const signup = await request(app)
+    .post('/auth/signup')
+    .send({ email: '  Test@Example.com ', password: 'safe-password' });
   assert.equal(signup.status, 201);
   assert.equal(signup.body.user.email, 'test@example.com');
   assert.ok(signup.body.token);
 
-  const profile = await request(app).get('/health/me').set('Authorization', `Bearer ${signup.body.token}`);
+  const duplicate = await request(app)
+    .post('/auth/signup')
+    .send({ email: 'test@example.com', password: 'safe-password' });
+  assert.equal(duplicate.status, 409);
+
+  const wrongPassword = await request(app)
+    .post('/auth/login')
+    .send({ email: 'test@example.com', password: 'bad' });
+  assert.equal(wrongPassword.status, 401);
+  assert.equal(wrongPassword.body.error, 'Incorrect email or password.');
+
+  const unknownUser = await request(app)
+    .post('/auth/login')
+    .send({ email: 'nobody@example.com', password: 'safe-password' });
+  assert.equal(unknownUser.status, 401);
+
+  const login = await request(app)
+    .post('/auth/login')
+    .send({ email: 'TEST@EXAMPLE.COM', password: 'safe-password' });
+  assert.equal(login.status, 200);
+  assert.ok(login.body.token);
+
+  const profile = await request(app)
+    .get('/health/me')
+    .set('Authorization', `Bearer ${login.body.token}`);
   assert.equal(profile.status, 200);
   assert.equal(profile.body.user.email, 'test@example.com');
+
+  const authMe = await request(app)
+    .get('/auth/me')
+    .set('Authorization', `Bearer ${login.body.token}`);
+  assert.equal(authMe.status, 200);
+  assert.equal(authMe.body.user.email, 'test@example.com');
 });
 
 test('authenticated users can complete and retrieve their profile', async () => {
-  const signup = await request(app).post('/auth/signup').send({ email: 'profile@example.com', password: 'safe-password' });
+  const signup = await request(app)
+    .post('/auth/signup')
+    .send({ email: 'profile@example.com', password: 'safe-password' });
   const auth = { Authorization: `Bearer ${signup.body.token}` };
 
   const saveProfile = await request(app).post('/profile').set(auth).send({
@@ -124,10 +197,16 @@ test('authenticated users can complete and retrieve their profile', async () => 
   assert.equal(record.status, 200);
   assert.match(record.body.medicalRecord, /User-entered summary/);
 
-  const condition = await request(app).post('/profile/medical-conditions').set(auth).send({ name: 'Iron deficiency anemia', notes: 'Self-reported' });
+  const condition = await request(app)
+    .post('/profile/medical-conditions')
+    .set(auth)
+    .send({ name: 'Iron deficiency anemia', notes: 'Self-reported' });
   assert.equal(condition.status, 201);
 
-  const goal = await request(app).post('/profile/goal').set(auth).send({ targetWeightKg: 65, targetDate: '2026-12-31' });
+  const goal = await request(app)
+    .post('/profile/goal')
+    .set(auth)
+    .send({ targetWeightKg: 65, targetDate: '2026-12-31' });
   assert.equal(goal.status, 200);
   assert.equal(goal.body.goal.targetWeightKg, 65);
 
@@ -140,20 +219,42 @@ test('authenticated users can complete and retrieve their profile', async () => 
   assert.equal(nutrientFlags.status, 200);
   assert.equal(nutrientFlags.body.flags[0].considerations[0].nutrient, 'Iron');
 
-  const food = await request(app).post('/logs').set(auth).send({ name: 'Oatmeal', calories: 320, loggedAt: '2026-09-01T08:00:00.000Z' });
+  const food = await request(app)
+    .post('/logs')
+    .set(auth)
+    .send({ name: 'Oatmeal', calories: 320, loggedAt: '2026-09-01T08:00:00.000Z' });
   assert.equal(food.status, 201);
   assert.equal(food.body.caloriesConsumed, 320);
+
   const summary = await request(app).get('/logs/summary?date=2026-09-01').set(auth);
   assert.equal(summary.status, 200);
   assert.equal(summary.body.remainingCalories, 1431);
 
-  const firstWeight = await request(app).post('/progress/weight').set(auth).send({ weightKg: 70, recordedAt: '2026-08-01T00:00:00.000Z' });
+  const deleteFood = await request(app).delete(`/logs/${food.body.entry.id}`).set(auth);
+  assert.equal(deleteFood.status, 200);
+  assert.equal(deleteFood.body.caloriesConsumed, 0);
+
+  const firstWeight = await request(app)
+    .post('/progress/weight')
+    .set(auth)
+    .send({ weightKg: 70, recordedAt: '2026-08-01T00:00:00.000Z' });
   assert.equal(firstWeight.status, 201);
-  await request(app).post('/progress/weight').set(auth).send({ weightKg: 69, recordedAt: '2026-09-01T00:00:00.000Z' });
+
+  const secondWeight = await request(app)
+    .post('/progress/weight')
+    .set(auth)
+    .send({ weightKg: 69, recordedAt: '2026-09-01T00:00:00.000Z' });
+  assert.equal(secondWeight.status, 201);
+
   const progress = await request(app).get('/progress').set(auth);
   assert.equal(progress.status, 200);
   assert.equal(progress.body.progress.percent, 20);
   assert.equal(progress.body.progress.estimatedWeeksRemaining, 8);
+
+  const deleteSecondWeight = await request(app)
+    .delete(`/progress/weight/${secondWeight.body.entry.id}`)
+    .set(auth);
+  assert.equal(deleteSecondWeight.status, 204);
 
   const suggestions = await request(app).get('/suggestions').set(auth);
   assert.equal(suggestions.status, 503);
@@ -163,6 +264,8 @@ test('authenticated users can complete and retrieve their profile', async () => 
   assert.equal(loaded.body.medicalConditions.length, 1);
   assert.equal(loaded.body.goal.targetWeightKg, 65);
 
-  const remove = await request(app).delete(`/profile/medical-conditions/${condition.body.medicalCondition.id}`).set(auth);
+  const remove = await request(app)
+    .delete(`/profile/medical-conditions/${condition.body.medicalCondition.id}`)
+    .set(auth);
   assert.equal(remove.status, 204);
 });

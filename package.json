@@ -5,12 +5,18 @@
   "description": "Demo API for the Neutrilin health assistant",
   "main": "src/server.js",
   "scripts": {
-    "dev": "node --watch src/server.js",
+    "dev": "node scripts/dev.js",
+    "dev:api": "node --watch src/server.js",
+    "dev:web": "npm --prefix NutriGuide run dev -- --host 127.0.0.1",
     "start": "node src/server.js",
     "build": "prisma generate",
+    "build:web": "npm --prefix NutriGuide run build",
+    "lint": "npm --prefix NutriGuide run lint",
+    "seed": "node prisma/seed.js",
     "test": "node --test test/*.test.js",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy"
   },
   "engines": {
     "node": ">=20"
