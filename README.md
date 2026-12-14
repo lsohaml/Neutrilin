@@ -29,7 +29,7 @@ Available endpoints:
 
 The `FoodEntry` model stores each reviewed food estimate with its calorie total.
 
-The Neutrilin frontend in `NutriGuide/` estimates a logged portion: enter a food and amount, review the AI-interpreted grams and USDA FoodData Central matches, then choose one before it is added to the log. The API uses Gemini to interpret portions and USDA FoodData Central to supply calorie values. Estimates can vary with preparation and portion size. Set `GEMINI_API_KEY` and `USDA_API_KEY` in the API environment; `DEMO_KEY` is provided only for initial USDA API exploration and has lower rate limits.
+The Neutrilin frontend in `NutriGuide/` estimates a logged portion: enter a food and amount, review USDA FoodData Central matches, then choose one before it is added to the log. The in-house Neutrilin Food Agent parses supported quantities and calculates calories from USDA food and portion data; it does not need a Gemini key. Estimates can vary with preparation and portion size. Set `USDA_API_KEY` for food lookup; `DEMO_KEY` is provided only for initial exploration and has lower rate limits. `GEMINI_API_KEY` remains required for wellness suggestions.
 
 Progress endpoints: `POST /progress/weight` logs a periodic weight; `GET /progress` returns the history and a clearly labeled, simple time-to-goal illustration.
 
