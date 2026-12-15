@@ -132,7 +132,7 @@ async function main() {
   console.log(`PostgreSQL is ready at ${db.host}:${db.port}.`);
   runMigrations();
   seedDemoUser();
-  if (!process.env.GEMINI_API_KEY) console.log('AI food estimates need GEMINI_API_KEY in .env.');
+  if (!process.env.USDA_API_KEY) console.log('Food lookup needs USDA_API_KEY in .env. AI wellness suggestions need GEMINI_API_KEY.');
 
   const webPort = await findFreePort(5173);
   const origins = new Set((process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean));

@@ -96,7 +96,7 @@ export default function AddFoodForm({ onAdded }) {
           <div>
             <h3 className="text-xl font-bold text-slate-900">Log what you ate</h3>
             <p className="text-sm text-slate-500 mt-1">
-              Estimate portions with USDA lookup or enter calories directly.
+              Neutrilin looks up food data online and estimates your portion.
             </p>
           </div>
         </div>
@@ -113,7 +113,7 @@ export default function AddFoodForm({ onAdded }) {
             }`}
           >
             <Sparkles size={14} />
-            AI + USDA
+            Neutrilin Agent
           </button>
           <button
             type="button"
@@ -201,9 +201,9 @@ export default function AddFoodForm({ onAdded }) {
         <div className="mt-5 p-4 md:p-5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2">
             <div>
-              <p className="font-bold text-emerald-950">Estimated portion: {estimate.portionGrams} g</p>
+              <p className="font-bold text-emerald-950">Matches for “{estimate.searchTerm}” · {estimate.quantityText}</p>
               <p className="text-xs text-emerald-800 mt-1">
-                Choose the closest match from {estimate.source}. Portion size and food match are estimates.
+                Choose the closest match from {estimate.source}. Values are estimates based on the selected food’s data.
               </p>
             </div>
             <span className="text-xs font-semibold text-emerald-800">Review before logging</span>
@@ -227,7 +227,9 @@ export default function AddFoodForm({ onAdded }) {
                   />
                   <span className="text-sm text-slate-700 truncate">
                     {option.name}
-                    <span className="block text-xs text-slate-400">{option.dataType}</span>
+                    <span className="block text-xs text-slate-400">
+                      {option.portionGrams} g · {option.caloriesPer100g} kcal / 100 g · {option.dataType}
+                    </span>
                   </span>
                 </span>
                 <b className="shrink-0 text-slate-900">{option.calories} kcal</b>
@@ -250,18 +252,6 @@ export default function AddFoodForm({ onAdded }) {
       {error && (
         <div role="alert" className="mt-4 p-3.5 rounded-2xl bg-red-50 border border-red-100 text-sm text-red-700">
           <span>{error}</span>
-          {entryMode === 'estimate' && error.toLowerCase().includes('gemini_api_key') && (
-            <button
-              type="button"
-              onClick={() => {
-                setEntryMode('manual');
-                setError('');
-              }}
-              className="ml-2 font-bold underline"
-            >
-              Switch to manual entry
-            </button>
-          )}
         </div>
       )}
     </section>

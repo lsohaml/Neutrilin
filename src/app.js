@@ -67,7 +67,7 @@ function createApp(prisma, ai = null) {
   app.use('/nutrient-flags', createNutrientRoutes(createNutrientController(prisma)));
   app.use('/suggestions', createSuggestionRoutes(createSuggestionController(createSuggestionService({ prisma, ai }))));
   app.use('/logs', createLogRoutes(createLogController(prisma)));
-  app.use('/foods', createFoodRoutes(createFoodController(createFoodEstimateService({ ai }))));
+  app.use('/foods', createFoodRoutes(createFoodController(createFoodEstimateService())));
   app.use('/progress', createProgressRoutes(createProgressController(prisma)));
 
   app.use(notFound);
