@@ -85,10 +85,10 @@ export default function Dashboard() {
 
   return (
     <div className="max-w-6xl mx-auto">
-      <header className="mb-8">
-        <p className="text-sm font-bold text-emerald-700">YOUR DAILY SNAPSHOT</p>
-        <h2 className="text-3xl md:text-4xl font-black text-slate-900 mt-2">Nutrition dashboard</h2>
-        <p className="text-slate-500 mt-2">Log a meal and see how it fits your daily estimate.</p>
+      <header className="page-heading mb-8">
+        <p className="page-eyebrow">YOUR DAILY SNAPSHOT</p>
+        <h2>Your day, in focus</h2>
+        <p>A quick look at your meals, daily energy, and progress.</p>
       </header>
 
       <AddFoodForm onAdded={() => setRefreshKey((k) => k + 1)} />

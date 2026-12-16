@@ -1,51 +1,54 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Menu } from 'lucide-react';
+import { CalendarDays, CircleCheck } from 'lucide-react';
 import { api, clearStoredSession, getStoredSession, setStoredSession } from './api';
-import Sidebar from './components/Sidebar';
-import Dashboard from './pages/Dashboard';
-import Insights from './pages/Insights';
-import Log from './pages/Log';
-import Login from './pages/Login';
-import Profile from './pages/Profile';
-import Progress from './pages/Progress';
+import Sidebar, { MobileNav } from './components/Sidebar';
+import BrandLockup, { BrandMark } from './components/Brand';
 import './index.css';
 
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Insights = lazy(() => import('./pages/Insights'));
+const Log = lazy(() => import('./pages/Log'));
+const Login = lazy(() => import('./pages/Login'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Progress = lazy(() => import('./pages/Progress'));
+
 function AuthenticatedShell({ user, onLogout }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <Sidebar
-        user={user}
-        onLogout={onLogout}
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
+    <div className="app-shell">
+      <Sidebar user={user} onLogout={onLogout} />
 
-      <div className="flex-1 lg:ml-64 min-w-0">
-        <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-100 px-4 py-3 flex items-center justify-between">
-          <span className="text-xl font-black text-emerald-700 tracking-tight italic">Neutrilin</span>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-xl text-slate-600 hover:bg-slate-100"
-            aria-label="Open navigation menu"
-          >
-            <Menu size={20} />
-          </button>
+      <div className="app-main">
+        <header className="mobile-header">
+          <BrandLockup caption={false} />
+          <span className="online-dot" aria-label="Connected" title="Connected" />
+        </header>
+        <MobileNav />
+
+        <header className="topbar">
+          <span className="topbar-greeting"><span className="online-dot" /> Your wellness space</span>
+          <span className="topbar-date"><CalendarDays size={15} /> {today}</span>
         </header>
 
-        <main className="p-6 md:p-10 lg:p-12">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/log" element={<Log />} />
-            <Route path="/insights" element={<Insights />} />
-            <Route path="/progress" element={<Progress />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+        <main className="main-content">
+          <Suspense fallback={<div className="route-loading">Opening your space…</div>}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/log" element={<Log />} />
+              <Route path="/insights" element={<Insights />} />
+              <Route path="/progress" element={<Progress />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
+
+        <footer className="app-footer">
+          <span>NEUTRILIN · YOUR DAILY WELLNESS</span>
+          <span><CircleCheck size={13} /> Nutrition figures are estimates</span>
+        </footer>
       </div>
     </div>
   );
@@ -98,16 +101,17 @@ export default function App() {
 
   if (checking) {
     return (
-      <div className="min-h-screen bg-slate-50 grid place-items-center text-slate-500 text-sm font-medium">
-        Connecting to Neutrilin…
+      <div className="loading-screen">
+        <div className="loading-mark"><BrandMark /></div>
+        <p>Connecting to Neutrilin…</p>
       </div>
     );
   }
 
   if (connectionError && !user) {
     return (
-      <div className="min-h-screen bg-slate-50 grid place-items-center p-6">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-100 p-8 shadow-sm text-center">
+      <div className="login-page">
+        <div className="connection-card">
           <h2 className="text-xl font-bold text-slate-900">Unable to reach Neutrilin API</h2>
           <p className="text-sm text-slate-500 mt-2">{connectionError}</p>
           <div className="mt-6 flex gap-3 justify-center">
@@ -117,14 +121,14 @@ export default function App() {
                 setChecking(true);
                 setRetryCount((c) => c + 1);
               }}
-              className="bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold text-sm"
+              className="auth-submit connection-action"
             >
               Retry
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="border border-slate-200 text-slate-700 px-5 py-2.5 rounded-xl font-semibold text-sm"
+              className="auth-switch connection-signout"
             >
               Sign out
             </button>
@@ -139,9 +143,11 @@ export default function App() {
       {user ? (
         <AuthenticatedShell user={user} onLogout={handleLogout} />
       ) : (
-        <Routes>
-          <Route path="*" element={<Login onLogin={(loggedInUser) => setUser(loggedInUser)} />} />
-        </Routes>
+        <Suspense fallback={<div className="loading-screen"><div className="loading-mark"><BrandMark /></div><p>Opening Neutrilin…</p></div>}>
+          <Routes>
+            <Route path="*" element={<Login onLogin={(loggedInUser) => setUser(loggedInUser)} />} />
+          </Routes>
+        </Suspense>
       )}
     </BrowserRouter>
   );

@@ -1,82 +1,64 @@
-import { Brain, LayoutDashboard, LogOut, Scale, User, Utensils, X } from 'lucide-react';
+import { Brain, CalendarDays, LayoutDashboard, LogOut, Scale, UserRound, Utensils } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import BrandLockup from './Brand';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/log', label: 'Food Log', icon: Utensils },
+  { to: '/log', label: 'Food log', icon: Utensils },
   { to: '/insights', label: 'Insights', icon: Brain },
   { to: '/progress', label: 'Progress', icon: Scale },
-  { to: '/profile', label: 'Profile', icon: User },
+  { to: '/profile', label: 'Profile', icon: UserRound },
 ];
 
-export default function Sidebar({ user, onLogout, open, onClose }) {
+function NavigationLinks({ mobile = false }) {
+  return NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+    <NavLink
+      key={`${mobile ? 'mobile-' : ''}${to}`}
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
+      aria-label={mobile ? label : undefined}
+    >
+      <Icon size={18} strokeWidth={1.8} />
+      <span>{label}</span>
+    </NavLink>
+  ));
+}
+
+export function MobileNav() {
+  return <nav className="mobile-nav" aria-label="Main navigation"><div className="mobile-nav-list"><NavigationLinks mobile /></div></nav>;
+}
+
+export default function Sidebar({ user, onLogout }) {
+  const initials = (user?.email || 'N').slice(0, 1).toUpperCase();
+
   return (
     <>
-      {open && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-xs lg:hidden"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-100 p-4 flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div>
-          <div className="flex items-center justify-between p-4 mb-6">
-            <div>
-              <h1 className="text-2xl font-black text-emerald-700 tracking-tighter italic">Neutrilin</h1>
-              <p className="text-xs text-slate-400 mt-1">Connected to Neutrilin API</p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="lg:hidden p-2 rounded-xl text-slate-400 hover:bg-slate-100"
-              aria-label="Close navigation menu"
-            >
-              <X size={18} />
-            </button>
-          </div>
+      <aside className="sidebar">
+        <BrandLockup />
+        <p className="sidebar-section-label">YOUR SPACE</p>
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          <NavigationLinks />
+        </nav>
 
-          <nav className="space-y-1.5" aria-label="Main navigation">
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 p-3 rounded-2xl transition-all ${
-                    isActive
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`
-                }
-              >
-                <Icon size={20} />
-                <span className="font-semibold text-sm">{label}</span>
-              </NavLink>
-            ))}
-          </nav>
+        <div className="sidebar-bottom-card">
+          <div className="sidebar-bottom-icon"><CalendarDays size={16} /></div>
+          <p>A clearer picture of your day</p>
+          <span>Meals, routines, and progress in one calm space.</span>
         </div>
 
-        <div className="pt-4 border-t border-slate-100">
-          <div className="px-3 mb-2">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Signed in as</p>
-            <p className="text-xs text-slate-600 font-medium truncate mt-0.5">{user.email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="w-full flex items-center gap-2.5 p-3 text-sm font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 rounded-2xl transition-colors"
-          >
-            <LogOut size={18} />
-            Sign out
+        <div className="sidebar-account">
+          <span className="account-avatar" aria-hidden="true">{initials}</span>
+          <span className="account-copy">
+            <span className="account-label">SIGNED IN</span>
+            <span className="account-email" title={user?.email}>{user?.email}</span>
+          </span>
+          <button type="button" onClick={onLogout} className="icon-button logout-button" aria-label="Sign out" title="Sign out">
+            <LogOut size={16} />
           </button>
         </div>
       </aside>
+
     </>
   );
 }

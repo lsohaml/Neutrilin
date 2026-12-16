@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { Activity, ArrowRight, Check, Eye, EyeOff, Leaf, LockKeyhole, Mail, Sparkles } from 'lucide-react';
 import { api, setStoredSession } from '../api';
+import BrandLockup from '../components/Brand';
 
 const DEMO_EMAIL = 'demo@neutrilin.local';
 const DEMO_PASSWORD = 'DemoPassword123';
@@ -15,7 +16,6 @@ export default function Login({ onLogin }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState(null);
   const [busy, setBusy] = useState(false);
-
   const isSignup = mode === 'signup';
 
   function switchMode(nextMode) {
@@ -25,57 +25,34 @@ export default function Login({ onLogin }) {
     setConfirmPassword('');
   }
 
-  function validateForm(targetEmail, targetPassword, targetConfirm) {
+  function validateForm() {
     const errors = {};
-    const trimmedEmail = targetEmail.trim();
-
-    if (!trimmedEmail) {
-      errors.email = 'Email address is required.';
-    } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      errors.email = 'Enter a valid email address (e.g. name@example.com).';
-    }
-
-    if (!targetPassword) {
-      errors.password = 'Password is required.';
-    } else if (isSignup && targetPassword.length < 8) {
-      errors.password = 'Password must be at least 8 characters.';
-    }
-
-    if (isSignup && targetPassword !== targetConfirm) {
-      errors.confirmPassword = 'Passwords do not match.';
-    }
-
+    const cleanEmail = email.trim();
+    if (!cleanEmail) errors.email = 'Enter your email address.';
+    else if (!EMAIL_PATTERN.test(cleanEmail)) errors.email = 'Enter a valid email address.';
+    if (!password) errors.password = 'Enter your password.';
+    else if (isSignup && password.length < 8) errors.password = 'Use at least 8 characters.';
+    if (isSignup && password !== confirmPassword) errors.confirmPassword = 'Passwords do not match.';
     return errors;
   }
 
-  async function authenticate(targetEmail, targetPassword, targetMode) {
+  async function authenticate(targetEmail = email, targetPassword = password, targetMode = mode) {
     setBusy(true);
     setServerError(null);
     setFieldErrors({});
-
     try {
       const response = await api(`/auth/${targetMode === 'login' ? 'login' : 'signup'}`, {
         method: 'POST',
-        body: JSON.stringify({
-          email: targetEmail.trim(),
-          password: targetPassword,
-        }),
+        body: JSON.stringify({ email: targetEmail.trim(), password: targetPassword }),
       });
-
       setStoredSession({ token: response.token, user: response.user });
       onLogin(response.user);
     } catch (err) {
       const apiFieldErrors = err.details?.fieldErrors;
       if (apiFieldErrors) {
-        setFieldErrors({
-          email: apiFieldErrors.email?.[0],
-          password: apiFieldErrors.password?.[0],
-        });
+        setFieldErrors({ email: apiFieldErrors.email?.[0], password: apiFieldErrors.password?.[0] });
       }
-      setServerError({
-        message: err.message,
-        status: err.status || 0,
-      });
+      setServerError({ message: err.message, status: err.status || 0 });
     } finally {
       setBusy(false);
     }
@@ -83,8 +60,8 @@ export default function Login({ onLogin }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const errors = validateForm(email, password, confirmPassword);
-    if (Object.keys(errors).length > 0) {
+    const errors = validateForm();
+    if (Object.keys(errors).length) {
       setFieldErrors(errors);
       setServerError(null);
       return;
@@ -92,204 +69,130 @@ export default function Login({ onLogin }) {
     await authenticate(email, password, mode);
   }
 
-  async function handleDemoLogin() {
-    setMode('login');
-    setEmail(DEMO_EMAIL);
-    setPassword(DEMO_PASSWORD);
-    setConfirmPassword('');
-    await authenticate(DEMO_EMAIL, DEMO_PASSWORD, 'login');
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50 grid place-items-center p-6">
-      <div className="w-full max-w-md bg-white rounded-3xl p-8 shadow-sm border border-slate-100">
-        <div className="mb-6">
-          <h1 className="text-3xl font-black text-emerald-700 tracking-tight italic">Neutrilin</h1>
-          <p className="text-sm text-slate-500 mt-1.5">
-            {isSignup
-              ? 'Create a Neutrilin account to track nutrition, goals, and weight.'
-              : 'Sign in to access your nutrition dashboard and logs.'}
+    <main className="login-page">
+      <div className="login-shell">
+        <section className="login-story" aria-label="About Neutrilin">
+          <div className="story-top"><BrandLockup /></div>
+
+          <div className="story-copy">
+            <span className="story-eyebrow"><Sparkles size={14} /> A LITTLE MORE IN TUNE</span>
+            <h2>Feel good about<br />the <span>small things.</span></h2>
+            <p>Understand what you eat, notice your everyday patterns, and keep your wellbeing journey feeling like yours.</p>
+            <div className="story-stat">
+              <span className="story-stat-icon"><Activity size={17} /></span>
+              <span><strong>Food, energy & progress</strong><small>A thoughtful view of your day</small></span>
+            </div>
+          </div>
+
+          <div className="story-foot"><Leaf size={13} /> A STEADIER WAY TO CHECK IN WITH YOURSELF</div>
+        </section>
+
+        <section className="login-form-panel" aria-labelledby="login-heading">
+          <span className="form-kicker">YOUR PERSONAL WELLNESS SPACE</span>
+          <h1 id="login-heading">{isSignup ? 'Start with a fresh page.' : 'Welcome back.'}</h1>
+          <p className="login-intro">
+            {isSignup ? 'Create an account to keep your meals and progress together.' : 'Sign in to pick up where you left off.'}
           </p>
-        </div>
 
-        <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl mb-6" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isSignup}
-            onClick={() => switchMode('login')}
-            className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
-              !isSignup ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSignup}
-            onClick={() => switchMode('signup')}
-            className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
-              isSignup ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Create account
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div>
-            <label htmlFor="auth-email" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Email address
-            </label>
-            <div className="relative">
-              <Mail size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-                placeholder="you@example.com"
-                aria-invalid={Boolean(fieldErrors.email)}
-                className={`w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50 text-slate-900 outline-none border transition-colors ${
-                  fieldErrors.email
-                    ? 'border-red-400 focus:ring-2 focus:ring-red-200'
-                    : 'border-transparent focus:ring-2 focus:ring-emerald-500'
-                }`}
-              />
-            </div>
-            {fieldErrors.email && (
-              <p className="mt-1.5 text-xs font-medium text-red-600">{fieldErrors.email}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="auth-password" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Password
-            </label>
-            <div className="relative">
-              <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                id="auth-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={isSignup ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                }}
-                placeholder={isSignup ? 'At least 8 characters' : 'Enter your password'}
-                aria-invalid={Boolean(fieldErrors.password)}
-                className={`w-full pl-10 pr-11 py-3 rounded-xl bg-slate-50 text-slate-900 outline-none border transition-colors ${
-                  fieldErrors.password
-                    ? 'border-red-400 focus:ring-2 focus:ring-red-200'
-                    : 'border-transparent focus:ring-2 focus:ring-emerald-500'
-                }`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
-            {fieldErrors.password && (
-              <p className="mt-1.5 text-xs font-medium text-red-600">{fieldErrors.password}</p>
-            )}
-            {isSignup && (
-              <p
-                className={`mt-1.5 text-xs flex items-center gap-1.5 ${
-                  password.length >= 8 ? 'text-emerald-700' : 'text-slate-400'
-                }`}
-              >
-                <CheckCircle2 size={13} />
-                Minimum 8 characters
-              </p>
-            )}
-          </div>
-
-          {isSignup && (
-            <div>
-              <label htmlFor="auth-confirm" className="block text-sm font-semibold text-slate-700 mb-1.5">
-                Confirm password
-              </label>
-              <div className="relative">
-                <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="auth-confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (fieldErrors.confirmPassword) {
-                      setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                    }
-                  }}
-                  placeholder="Re-enter your password"
-                  aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                  className={`w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50 text-slate-900 outline-none border transition-colors ${
-                    fieldErrors.confirmPassword
-                      ? 'border-red-400 focus:ring-2 focus:ring-red-200'
-                      : 'border-transparent focus:ring-2 focus:ring-emerald-500'
-                  }`}
-                />
-              </div>
-              {fieldErrors.confirmPassword && (
-                <p className="mt-1.5 text-xs font-medium text-red-600">{fieldErrors.confirmPassword}</p>
-              )}
-            </div>
-          )}
-
-          {serverError && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm flex items-start gap-2.5"
-            >
-              <AlertCircle size={17} className="shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p>{serverError.message}</p>
-                {serverError.status === 409 && isSignup && (
-                  <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    className="text-xs font-bold underline text-red-800"
-                  >
-                    Sign in with this email instead
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white p-3.5 rounded-xl font-bold disabled:opacity-50 transition-colors"
-          >
-            {busy ? 'Working…' : isSignup ? 'Create account' : 'Sign in'}
-          </button>
-        </form>
-
-        {!isSignup && (
-          <div className="mt-5 pt-5 border-t border-slate-100">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleDemoLogin}
-              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-50 transition-colors"
-            >
-              Sign in with demo account ({DEMO_EMAIL})
+          <div className="auth-mode-switch" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" aria-selected={!isSignup} onClick={() => switchMode('login')}>
+              Sign in
+            </button>
+            <button type="button" role="tab" aria-selected={isSignup} onClick={() => switchMode('signup')}>
+              Create account
             </button>
           </div>
-        )}
+
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="auth-field">
+              <label className="auth-label" htmlFor="auth-email">Email address</label>
+              <span className="auth-field-wrap">
+                <Mail size={16} className="auth-field-icon" aria-hidden="true" />
+                <input
+                  id="auth-email" className="auth-input" type="email" autoComplete="email"
+                  value={email} onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (fieldErrors.email) setFieldErrors((current) => ({ ...current, email: undefined }));
+                  }}
+                  placeholder="you@example.com" aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
+                />
+              </span>
+              {fieldErrors.email && <p className="auth-field-error" id="auth-email-error">{fieldErrors.email}</p>}
+            </div>
+
+            <div className="auth-field">
+              <label className="auth-label" htmlFor="auth-password">Password</label>
+              <span className="auth-field-wrap">
+                <LockKeyhole size={16} className="auth-field-icon" aria-hidden="true" />
+                <input
+                  id="auth-password" className="auth-input auth-input-password"
+                  type={showPassword ? 'text' : 'password'} autoComplete={isSignup ? 'new-password' : 'current-password'}
+                  value={password} onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (fieldErrors.password) setFieldErrors((current) => ({ ...current, password: undefined }));
+                  }}
+                  placeholder={isSignup ? 'At least 8 characters' : 'Enter your password'}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'auth-password-error' : undefined}
+                />
+                <button type="button" className="password-toggle" onClick={() => setShowPassword((shown) => !shown)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </span>
+              {fieldErrors.password
+                ? <p className="auth-field-error" id="auth-password-error">{fieldErrors.password}</p>
+                : isSignup && <p className="auth-hint"><Check size={13} /> At least 8 characters</p>}
+            </div>
+
+            {isSignup && (
+              <div className="auth-field">
+                <label className="auth-label" htmlFor="auth-confirm">Confirm password</label>
+                <span className="auth-field-wrap">
+                  <LockKeyhole size={16} className="auth-field-icon" aria-hidden="true" />
+                  <input
+                    id="auth-confirm" className="auth-input" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                    value={confirmPassword} onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      if (fieldErrors.confirmPassword) setFieldErrors((current) => ({ ...current, confirmPassword: undefined }));
+                    }}
+                    placeholder="Type it once more" aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                    aria-describedby={fieldErrors.confirmPassword ? 'auth-confirm-error' : undefined}
+                  />
+                </span>
+                {fieldErrors.confirmPassword && <p className="auth-field-error" id="auth-confirm-error">{fieldErrors.confirmPassword}</p>}
+              </div>
+            )}
+
+            {serverError && (
+              <div role="alert" className="auth-error">
+                <p>{serverError.message}</p>
+                {serverError.status === 409 && isSignup && (
+                  <button type="button" onClick={() => switchMode('login')}>Sign in with this email</button>
+                )}
+              </div>
+            )}
+
+            <button type="submit" disabled={busy} className="auth-submit">
+              {busy ? 'One moment…' : isSignup ? 'Create my account' : 'Sign in'}
+              {!busy && <ArrowRight size={16} />}
+            </button>
+          </form>
+
+          {!isSignup && (
+            <div className="demo-access">
+              <span className="demo-divider"><span>OR TAKE A LOOK</span></span>
+              <button type="button" disabled={busy} onClick={() => authenticate(DEMO_EMAIL, DEMO_PASSWORD, 'login')} className="auth-demo-button">
+                Explore the demo account <ArrowRight size={15} />
+              </button>
+            </div>
+          )}
+
+          <p className="login-privacy"><LockKeyhole size={13} /> Your account keeps your personal tracking in one place.</p>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
