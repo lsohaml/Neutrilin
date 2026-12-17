@@ -9,19 +9,20 @@ Add a Gemini API key to the root `.env` file. Keep it server-side and out of `Nu
 ```dotenv
 GEMINI_API_KEY=your-key-here
 GEMINI_MODEL=gemini-2.5-flash
+GEMINI_WEB_SEARCH=true
 ```
 
 The running `npm run dev` process reads these variables at startup. Restart it after changing `.env`.
 
 ## Reusable agent instruction and JSON schema
 
-The API exports `SYSTEM_INSTRUCTION` and `RESPONSE_SCHEMA` from `src/services/mealAgentService.js`. The schema includes the requested `is_food`, `meal_type`, `items`, `totals`, `health_score`, and `coach_feedback` fields, plus `sugar_g` per item and in the totals. The server validates the returned object before accepting it.
+The API exports `SYSTEM_INSTRUCTION` and `RESPONSE_SCHEMA` from `src/services/mealAgentService.js`. The schema includes `is_food`, `needs_clarification`, `clarifying_questions`, `sources`, `meal_type`, `items`, `totals`, `health_score`, and `coach_feedback`, plus `sugar_g` per item and in the totals. The server validates the returned object, recomputes totals from items, and refuses to save an unanswered clarification as a meal. A small deterministic rule asks for a piece count for pani puri/golgappa/puchka before calling Gemini.
 
-The system instruction sets realistic default portions, conservative image identification, non-judgmental coaching, safe handling for non-food input, and restrictions against extreme calorie advice. `health_score` is explicitly a rough meal-balance cue, never a judgment of the person.
+The system instruction recognizes regional dish names and aliases, asks up to two focused questions when serving or recipe details materially affect the result, uses realistic defaults when no question is needed, and sets conservative image identification, non-judgmental coaching, safe handling for non-food input, and restrictions against extreme calorie advice. `health_score` is explicitly a rough meal-balance cue, never a judgment of the person.
 
 ## SDK integration
 
-This is the core server-side call used by `createMealAgentService`. `imageBase64` must contain the base64 payload without a data-URL prefix; validate its MIME type and size before sending it.
+This is the structured-output step used by `createMealAgentService`. Production requests can first run a separate Google Search-grounded research call; keeping it separate allows the nutrition response to use strict JSON output. `imageBase64` must contain the base64 payload without a data-URL prefix; validate its MIME type and size before sending it.
 
 ```js
 const { GoogleGenAI } = require('@google/genai');
@@ -32,7 +33,7 @@ const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 async function analyzeMeal({ description, quantity = '', image }) {
   const parts = [{
-    text: `Estimate the nutrition in this meal.\nMeal description: ${description || '(identify food in photo)'}\nUser-stated amount: ${quantity || '(not specified; choose a realistic standard serving)'}`,
+    text: `Estimate the nutrition in this meal. Ask a short clarification if a missing detail would materially change the estimate.\nMeal description: ${description || '(identify food in photo)'}\nUser-stated amount: ${quantity || '(not specified)'}`,
   }];
 
   if (image) {
@@ -66,8 +67,8 @@ async function analyzeMeal({ description, quantity = '', image }) {
 }
 ```
 
-The existing UI calls authenticated `POST /foods/analyze` with `{ description, quantity, image: { mimeType, data } }`. An image is optional; text-only requests use the same response schema. It then saves the complete response through `POST /logs` using `nutritionAnalysis`. The database migration adds nullable macro columns and a JSONB copy of the structured analysis so older manual entries remain valid.
+When enabled, meal analysis first makes a separate Google Search-grounded call for relevant nutrient references, then passes its notes to the structured-output request. The browser displays links from Gemini's grounding metadata. Set `GEMINI_WEB_SEARCH=false` to disable this pass. Search can fail independently; in that case the assistant still returns an ungrounded estimate and no reference links. The UI calls authenticated `POST /foods/analyze` with `{ description, quantity, image, clarifications }`; each clarification turn contains the asked questions and user's answer. It saves only completed responses through `POST /logs` using `nutritionAnalysis`. The database migration adds nullable macro columns and a JSONB copy of the structured analysis so older manual entries remain valid.
 
 ## Nutrition estimate limits
 
-Food estimates from natural-language descriptions and photos are approximate. Images cannot reliably reveal hidden ingredients, cooking fat, brand, or exact serving weight, so Neutrilin displays the assumption and asks the user to review the result before saving it. The current Gemini response is not grounded in live nutrient-database lookups; use the separate USDA lookup for reference calorie matches.
+Food estimates from natural-language descriptions and photos are approximate. Images cannot reliably reveal hidden ingredients, cooking fat, brand, or exact serving weight. No model or source can guarantee knowledge of every food worldwide; recipes and names vary by region. Search links are evidence to review, not proof that a source describes the exact serving. Use the separate USDA lookup for database-backed matches to standardized foods.

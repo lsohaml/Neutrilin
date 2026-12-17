@@ -110,6 +110,34 @@ export default function App() {
   }, [splashVisible]);
 
   useEffect(() => {
+    const root = document.querySelector('.main-content');
+    if (!root || !('IntersectionObserver' in window)) return undefined;
+    const motionDisabled = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (motionDisabled) return undefined;
+    root.classList.add('scroll-motion-ready');
+    const seen = new WeakSet();
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('scroll-reveal-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -36px 0px' });
+    const scan = () => {
+      root.querySelectorAll('section, article, [data-scroll-reveal]').forEach((element) => {
+        if (seen.has(element)) return;
+        seen.add(element);
+        element.classList.add('scroll-reveal');
+        observer.observe(element);
+      });
+    };
+    scan();
+    const mutations = new MutationObserver(scan);
+    mutations.observe(root, { childList: true, subtree: true });
+    return () => { mutations.disconnect(); observer.disconnect(); root.classList.remove('scroll-motion-ready'); };
+  }, [user]);
+
+  useEffect(() => {
     const { token } = getStoredSession();
     if (!token) return undefined;
 

@@ -32,7 +32,7 @@ For a different API host, create `.env` from `.env.example` and set `VITE_API_BA
 - Sign up / sign in
 - Dashboard with today's live calorie summary and meal entries
 - Manual food logging
-- Gemini meal analysis from casual text or JPEG, PNG, and WebP food photos, with estimated calories and macros saved to the log
+- Gemini meal analysis from casual text or JPEG, PNG, and WebP food photos, with follow-up questions for material serving details, estimated calories/macros, and optional Google Search reference links
 - USDA FoodData Central calorie lookup; review a match before logging
 - Profile save/retrieve
 - Goal save/retrieve

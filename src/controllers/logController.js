@@ -69,6 +69,9 @@ function createLogController(prisma) {
         if (analysis && !analysis.is_food) {
           throw unprocessable('Only a meal analysis that identifies food can be added to the log.');
         }
+        if (analysis?.needs_clarification) {
+          throw unprocessable('Answer the meal questions before saving an estimate.');
+        }
         const analyzedName = analysis
           ? `${analysis.meal_type}: ${analysis.items.map((item) => `${item.quantity} ${item.name}`).join(', ')}`.slice(0, 140)
           : data.name;

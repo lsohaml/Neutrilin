@@ -29,6 +29,8 @@ export default function AddFoodForm({ onAdded, logDate }) {
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [meal, setMeal] = useState(null);
+  const [clarifications, setClarifications] = useState([]);
+  const [clarificationAnswer, setClarificationAnswer] = useState('');
   const [food, setFood] = useState('');
   const [estimate, setEstimate] = useState(null);
   const [selected, setSelected] = useState(0);
@@ -66,8 +68,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
     setSuccess('');
   }
 
-  async function analyzeMeal(event) {
-    event.preventDefault();
+  async function requestMealEstimate(history = []) {
     if (!description.trim() && !photo) {
       setError('Describe your meal or choose a photo.');
       return;
@@ -79,14 +80,31 @@ export default function AddFoodForm({ onAdded, logDate }) {
     try {
       const result = await api('/foods/analyze', {
         method: 'POST',
-        body: JSON.stringify({ description: description.trim(), quantity: quantity.trim(), image: photo }),
+        body: JSON.stringify({ description: description.trim(), quantity: quantity.trim(), image: photo, clarifications: history }),
       });
       setMeal(result);
+      setClarificationAnswer('');
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function analyzeMeal(event) {
+    event.preventDefault();
+    setClarifications([]);
+    setClarificationAnswer('');
+    await requestMealEstimate([]);
+  }
+
+  async function answerClarification(event) {
+    event.preventDefault();
+    const answer = clarificationAnswer.trim();
+    if (!answer || !meal?.clarifying_questions?.length) return;
+    const history = [...clarifications, { questions: meal.clarifying_questions, answer }];
+    setClarifications(history);
+    await requestMealEstimate(history);
   }
 
   async function choosePhoto(event) {
@@ -307,13 +325,27 @@ export default function AddFoodForm({ onAdded, logDate }) {
         <div className="meal-result-card" aria-live="polite">
           <div className="meal-result-topline">
             <div>
-              <span className="meal-result-eyebrow"><Check size={13} /> GEMINI ESTIMATE</span>
+              <span className="meal-result-eyebrow"><Check size={13} /> NEUTRILIN FOOD ASSISTANT</span>
               <h4>{meal.is_food ? `${meal.meal_type[0].toUpperCase()}${meal.meal_type.slice(1)} estimate` : 'Let’s try that again'}</h4>
             </div>
             {meal.is_food && <span className="balance-score"><Activity size={14} /> Balance {meal.health_score}/10</span>}
           </div>
-          {meal.is_food ? (
-            <>
+          {meal.is_food ? (meal.needs_clarification ? (
+            <div className="meal-clarification-panel">
+              <div className="meal-clarification-mark"><Sparkles size={16} /></div>
+              <div className="meal-clarification-copy">
+                <strong>A quick detail for a better estimate</strong>
+                {meal.clarifying_questions.map((question) => <p key={question}>{question}</p>)}
+              </div>
+              <form onSubmit={answerClarification} className="meal-clarification-form">
+                <label htmlFor="meal-clarification-answer">YOUR ANSWER</label>
+                <input id="meal-clarification-answer" value={clarificationAnswer} onChange={(event) => setClarificationAnswer(event.target.value)} placeholder="For example: 6 puris with potato filling" maxLength={500} />
+                <button type="submit" className="agent-submit" disabled={busy || !clarificationAnswer.trim()}>
+                  {busy ? <><LoaderCircle size={16} className="spin" /> Calculating…</> : 'Answer & estimate'}
+                </button>
+              </form>
+            </div>
+          ) : <>
               <div className="meal-items-list">
                 {meal.items.map((item, index) => (
                   <div className="meal-item-row" key={`${item.name}-${index}`}>
@@ -334,6 +366,10 @@ export default function AddFoodForm({ onAdded, logDate }) {
             </>
           ) : <p className="meal-coach-feedback">{meal.coach_feedback}</p>}
           <p className="meal-estimate-disclaimer">Nutrition values are estimates, especially for photos and meals without measured portions.</p>
+          {meal.sources?.length > 0 && <div className="meal-source-list" aria-label="Nutrition reference links">
+            <span>REFERENCE LINKS</span>
+            {meal.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title}</a>)}
+          </div>}
         </div>
       )}
 

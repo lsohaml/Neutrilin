@@ -39,6 +39,9 @@ function createGeminiClient() {
     async generateStructured({ contents, config }) {
       return client.models.generateContent({ model, contents, config });
     },
+    async generateGrounded({ contents, config }) {
+      return client.models.generateContent({ model, contents, config });
+    },
   };
 }
 

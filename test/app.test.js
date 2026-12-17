@@ -249,6 +249,9 @@ test('authenticated users can complete and retrieve their profile', async () => 
 
   const mealAnalysis = {
     is_food: true,
+    needs_clarification: false,
+    clarifying_questions: [],
+    sources: [],
     meal_type: 'lunch',
     items: [{ name: 'Lentil soup', quantity: '1 bowl', calories: 230, protein_g: 14, carbs_g: 38, fat_g: 3, fiber_g: 12, sugar_g: 4 }],
     totals: { calories: 230, protein_g: 14, carbs_g: 38, fat_g: 3, fiber_g: 12, sugar_g: 4 },
@@ -261,6 +264,15 @@ test('authenticated users can complete and retrieve their profile', async () => 
   assert.equal(savedAnalysis.body.entry.proteinG, 14);
   assert.deepEqual(savedAnalysis.body.entry.nutritionAnalysis, mealAnalysis);
   await request(app).delete(`/logs/${savedAnalysis.body.entry.id}`).set(auth);
+
+  const unansweredMeal = await request(app).post('/logs').set(auth).send({ nutritionAnalysis: {
+    ...mealAnalysis,
+    needs_clarification: true,
+    clarifying_questions: ['How many pieces?'],
+    items: [],
+    totals: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 },
+  } });
+  assert.equal(unansweredMeal.status, 422);
 
   const mealAgentNotConfigured = await request(app)
     .post('/foods/analyze')

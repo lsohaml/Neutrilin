@@ -43,6 +43,41 @@ test('meal agent passes an optional validated image as inlineData', async () => 
   assert.deepEqual(request.contents[0].parts[1].inlineData, { mimeType: 'image/png', data: pngHeader });
 });
 
+test('pani puri without a piece count asks a follow-up before estimating', async () => {
+  const service = createMealAgentService({ ai: null });
+  const result = await service.analyze({ description: 'panipuri' });
+  assert.equal(result.needs_clarification, true);
+  assert.match(result.clarifying_questions[0], /how many puris/i);
+  assert.deepEqual(result.items, []);
+  assert.equal(result.totals.calories, 0);
+});
+
+test('a stated pani puri piece count proceeds to the estimator', async () => {
+  let called = false;
+  const service = createMealAgentService({
+    ai: { generateStructured: async () => { called = true; return { text: JSON.stringify(mealResponse()) }; } },
+  });
+  const result = await service.analyze({ description: '6 pani puri with potato filling' });
+  assert.equal(called, true);
+  assert.equal(result.needs_clarification, false);
+});
+
+test('grounded lookup sources are retained as references, not inferred by the model', async () => {
+  let lookupRequested = false;
+  const service = createMealAgentService({
+    ai: {
+      generateGrounded: async () => {
+        lookupRequested = true;
+        return { text: 'A reference lists values per serving.', candidates: [{ groundingMetadata: { groundingChunks: [{ web: { title: 'Food reference', uri: 'https://example.org/food' } }] } }] };
+      },
+      generateStructured: async () => ({ text: JSON.stringify(mealResponse()) }),
+    },
+  });
+  const result = await service.analyze({ description: 'lentil soup' });
+  assert.equal(lookupRequested, true);
+  assert.deepEqual(result.sources, [{ title: 'Food reference', url: 'https://example.org/food' }]);
+});
+
 test('non-food input is normalized to an empty, neutral analysis', async () => {
   const service = createMealAgentService({
     ai: { generateStructured: async () => ({ text: JSON.stringify(mealResponse({
