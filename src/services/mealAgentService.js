@@ -164,6 +164,111 @@ function validateImage(image) {
   return base64;
 }
 
+const COUNT_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12 };
+const PANIPURI_REFERENCE = {
+  title: 'Pani puri serving estimate · dietitian reviewed',
+  url: 'https://topdietitianalka.in/calories-in-pani-puri/',
+};
+const INDIAN_FOOD_REFERENCE = {
+  title: 'Indian food calorie chart · HealthCycle',
+  url: 'https://healthcycle.in/tools/food-calories',
+};
+const LENTIL_SOUP_REFERENCE = {
+  title: 'Lentil soup nutrition label · Rutgers Cooperative Extension',
+  url: 'https://extension.rutgers.edu/sites/default/files/2026-07/lentil-soup.pdf',
+};
+
+const OFFLINE_FOODS = [
+  { aliases: ['lentil soup'], name: 'Lentil soup', serving: '1 cup (207 g)', grams: 207, values: { calories: 140, protein_g: 5, carbs_g: 17, fat_g: 7, fiber_g: 6, sugar_g: 5 }, sources: [LENTIL_SOUP_REFERENCE] },
+  { aliases: ['masala dosa'], name: 'Masala dosa', serving: '1 piece (200 g)', grams: 200, values: { calories: 350, protein_g: 8, carbs_g: 50, fat_g: 12, fiber_g: 4, sugar_g: 3 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['aloo paratha', 'potato paratha'], name: 'Aloo paratha', serving: '1 medium (100 g)', grams: 100, values: { calories: 290, protein_g: 6, carbs_g: 40, fat_g: 12, fiber_g: 5, sugar_g: 3 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['vada pav', 'vada pao'], name: 'Vada pav', serving: '1 piece (120 g)', grams: 120, values: { calories: 330, protein_g: 7.2, carbs_g: 40.8, fat_g: 14.4, fiber_g: 4, sugar_g: 4 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['pav bhaji'], name: 'Pav bhaji', serving: '1 plate (300 g)', grams: 300, values: { calories: 525, protein_g: 12, carbs_g: 66, fat_g: 24, fiber_g: 8, sugar_g: 8 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['moong dal', 'mung dal'], name: 'Moong dal', serving: '1 bowl (150 g)', grams: 150, values: { calories: 130, protein_g: 9, carbs_g: 18, fat_g: 3, fiber_g: 5, sugar_g: 2 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['dal tadka', 'dal', 'daal'], name: 'Dal tadka', serving: '1 bowl (150 g)', grams: 150, values: { calories: 150, protein_g: 9, carbs_g: 20, fat_g: 4, fiber_g: 5, sugar_g: 2 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['rajma', 'kidney bean curry'], name: 'Rajma', serving: '1 bowl (150 g)', grams: 150, values: { calories: 180, protein_g: 11, carbs_g: 28, fat_g: 3, fiber_g: 8, sugar_g: 3 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['chole', 'chana masala', 'chickpea curry'], name: 'Chole', serving: '1 bowl (150 g)', grams: 150, values: { calories: 210, protein_g: 10, carbs_g: 30, fat_g: 6, fiber_g: 8, sugar_g: 4 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['sambar', 'sambhar'], name: 'Sambar', serving: '1 bowl (200 g)', grams: 200, values: { calories: 140, protein_g: 7, carbs_g: 22, fat_g: 3, fiber_g: 5, sugar_g: 4 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['plain paratha', 'paratha'], name: 'Plain paratha', serving: '1 medium (60 g)', grams: 60, values: { calories: 180, protein_g: 4, carbs_g: 25, fat_g: 7, fiber_g: 2, sugar_g: 1 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['roti', 'chapati', 'chapathi'], name: 'Roti / chapati', serving: '1 medium (30 g)', grams: 30, values: { calories: 72, protein_g: 2, carbs_g: 15, fat_g: 0.4, fiber_g: 2, sugar_g: 0.5 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['plain dosa', 'dosa'], name: 'Plain dosa', serving: '1 medium (100 g)', grams: 100, values: { calories: 170, protein_g: 4, carbs_g: 28, fat_g: 5, fiber_g: 2, sugar_g: 2 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['idli'], name: 'Idli', serving: '1 piece (50 g)', grams: 50, values: { calories: 58, protein_g: 2, carbs_g: 12, fat_g: 0.4, fiber_g: 1, sugar_g: 0.2 }, sources: [] },
+  { aliases: ['biryani'], name: 'Biryani', serving: '1 bowl (300 g)', grams: 300, values: { calories: 400, protein_g: 16, carbs_g: 52, fat_g: 14, fiber_g: 3, sugar_g: 3 }, sources: [] },
+  { aliases: ['samosa'], name: 'Samosa', serving: '1 medium piece (60 g)', grams: 60, values: { calories: 183, protein_g: 3, carbs_g: 19.2, fat_g: 10.2, fiber_g: 2, sugar_g: 1 }, sources: [INDIAN_FOOD_REFERENCE] },
+  { aliases: ['cooked white rice', 'white rice', 'rice'], name: 'Cooked white rice', serving: '1 cup (158 g)', grams: 158, values: { calories: 205, protein_g: 4.3, carbs_g: 44.5, fat_g: 0.4, fiber_g: 0.6, sugar_g: 0.1 }, sources: [] },
+  { aliases: ['boiled egg', 'egg'], name: 'Egg', serving: '1 large (50 g)', grams: 50, values: { calories: 72, protein_g: 6.3, carbs_g: 0.4, fat_g: 4.8, fiber_g: 0, sugar_g: 0.2 }, sources: [] },
+  { aliases: ['banana'], name: 'Banana', serving: '1 medium (118 g)', grams: 118, values: { calories: 105, protein_g: 1.3, carbs_g: 27, fat_g: 0.4, fiber_g: 3.1, sugar_g: 14.4 }, sources: [] },
+  { aliases: ['apple'], name: 'Apple', serving: '1 medium (182 g)', grams: 182, values: { calories: 95, protein_g: 0.5, carbs_g: 25, fat_g: 0.3, fiber_g: 4.4, sugar_g: 19 }, sources: [] },
+  { aliases: ['oatmeal', 'porridge oats'], name: 'Oatmeal', serving: '1 cup cooked (234 g)', grams: 234, values: { calories: 154, protein_g: 6, carbs_g: 27, fat_g: 3.2, fiber_g: 4, sugar_g: 1.1 }, sources: [] },
+  { aliases: ['plain yogurt', 'plain yoghurt', 'curd', 'dahi'], name: 'Plain yogurt / curd', serving: '1 cup (245 g)', grams: 245, values: { calories: 149, protein_g: 8.5, carbs_g: 11.4, fat_g: 8, fiber_g: 0, sugar_g: 11.4 }, sources: [] },
+  { aliases: ['paneer'], name: 'Paneer', serving: '100 g', grams: 100, values: { calories: 265, protein_g: 18, carbs_g: 3, fat_g: 20, fiber_g: 0, sugar_g: 1.2 }, sources: [] },
+  { aliases: ['pizza'], name: 'Pizza', serving: '1 slice (107 g)', grams: 107, values: { calories: 285, protein_g: 12, carbs_g: 36, fat_g: 10, fiber_g: 2, sugar_g: 3 }, sources: [] },
+  { aliases: ['cooked pasta', 'pasta'], name: 'Cooked pasta', serving: '1 cup (140 g)', grams: 140, values: { calories: 220, protein_g: 8, carbs_g: 43, fat_g: 1.3, fiber_g: 2.5, sugar_g: 1 }, sources: [] },
+];
+
+function amountFactor(description, quantity, food) {
+  const text = `${quantity} ${description}`.toLowerCase();
+  const match = text.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|a)\s*(cups?|bowls?|plates?|pieces?|slices?|medium|large|small|g|grams?)\b/);
+  if (!match) return { factor: 1, quantity: food.serving };
+  const amount = Number(match[1]) || COUNT_WORDS[match[1]] || 1;
+  const unit = match[2].replace(/s$/, '');
+  const servingUnit = food.serving.match(/\b(cup|bowl|plate|piece|slice|medium|large|small|g)\b/i)?.[1]?.toLowerCase() || 'serving';
+  const conversion = { bowl: servingUnit === 'cup' ? 1.5 : 1, plate: servingUnit === 'bowl' ? 1.5 : 1, medium: 1, large: 1.4, small: 0.7 };
+  const factor = unit === 'g' || unit === 'gram' ? amount / food.grams
+    : unit === servingUnit || (unit === 'piece' && servingUnit === 'medium') ? amount
+      : conversion[unit] || 1;
+  return { factor, quantity: `${amount} ${unit}${amount === 1 ? '' : 's'}${unit === 'bowl' && servingUnit === 'cup' ? ` (~${(amount * 1.5).toFixed(amount * 1.5 % 1 ? 1 : 0)} cups)` : ''}` };
+}
+
+function offlineFoodEstimate(description, quantity) {
+  const text = `${description} ${quantity}`.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
+  const food = [...OFFLINE_FOODS].sort((a, b) => Math.max(...b.aliases.map((alias) => alias.length)) - Math.max(...a.aliases.map((alias) => alias.length)))
+    .find((candidate) => candidate.aliases.some((alias) => new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)));
+  if (!food) return null;
+  const { factor, quantity: amountText } = amountFactor(description, quantity, food);
+  const itemValues = Object.fromEntries(Object.entries(food.values).map(([key, value]) => [key, key === 'calories' ? Math.round(value * factor) : Number((value * factor).toFixed(1))]));
+  return normalizeAnalysis(JSON.stringify({
+    is_food: true, needs_clarification: false, clarifying_questions: [], sources: food.sources,
+    meal_type: /\b(breakfast|lunch|dinner)\b/i.exec(`${description} ${quantity}`)?.[1]?.toLowerCase()
+      || (/soup|dal|rajma|chole|sambar|rice|biryani|pasta|pav bhaji/i.test(food.name) ? 'lunch' : 'snack'),
+    items: [{ name: food.name, quantity: amountText, ...itemValues }],
+    totals: itemValues, health_score: 5,
+    coach_feedback: `Offline reference estimate for a typical ${food.serving} serving. Your recipe and portion may differ, so adjust the amount if needed.`,
+  }));
+}
+
+function paniPuriOfflineEstimate({ description, quantity, clarifications }) {
+  const detailText = [description, quantity, ...clarifications.map((turn) => turn.answer)].join(' ').toLowerCase();
+  const countMatch = detailText.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\s*(?:pieces?|pcs?|pani\s*puris?|panipuris?|puris?|puri|gol\s*gappas?|golgappas?|puchkas?|phuchkas?)\b/);
+  const answerMatch = clarifications.at(-1)?.answer.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/i);
+  const token = countMatch?.[1] || answerMatch?.[1]?.toLowerCase();
+  const count = token ? Number(token) || COUNT_WORDS[token] : 6;
+  const factor = count / 6;
+  const fillings = /ragda/.test(detailText) ? 'ragda filling' : /chickpea|chana/.test(detailText) ? 'chickpea filling' : 'typical potato filling';
+  const values = {
+    calories: Math.round(225 * factor), protein_g: Number((4 * factor).toFixed(1)),
+    carbs_g: Number((35 * factor).toFixed(1)), fat_g: Number((8 * factor).toFixed(1)),
+    fiber_g: Number((3 * factor).toFixed(1)), sugar_g: Number((5 * factor).toFixed(1)),
+  };
+  return normalizeAnalysis(JSON.stringify({
+    is_food: true, needs_clarification: false, clarifying_questions: [], sources: [PANIPURI_REFERENCE],
+    meal_type: 'snack',
+    items: [{ name: `Pani puri (${fillings}; offline reference estimate)`, quantity: `${count} pieces`, ...values }],
+    totals: values, health_score: 5,
+    coach_feedback: 'This is a rough estimate: one six-piece serving is commonly estimated around 200–250 kcal. Filling, puri size, and chutney can change it.',
+  }));
+}
+
+function unavailableFallback() {
+  return normalizeAnalysis(JSON.stringify({
+    is_food: false, needs_clarification: false, clarifying_questions: [], sources: [],
+    meal_type: 'snack', items: [],
+    totals: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 },
+    health_score: 5,
+    coach_feedback: 'I don’t have an offline reference for this food yet. Try a simpler food name, use USDA lookup or manual entry, or connect Gemini for open-ended estimates.',
+  }));
+}
+
 function createMealAgentService({ ai }) {
   return {
     async analyze({ description = '', quantity = '', image, clarifications = [] }) {
@@ -184,7 +289,9 @@ function createMealAgentService({ ai }) {
         }));
       }
       if (!ai?.generateStructured) {
-        throw serviceUnavailable('Meal analysis is not configured yet. Add GEMINI_API_KEY to the server environment.');
+        return paniPuriAlias
+          ? paniPuriOfflineEstimate({ description, quantity, clarifications })
+          : offlineFoodEstimate(description, quantity) || unavailableFallback();
       }
 
       const clarificationText = clarifications.map((turn, index) => `Clarification ${index + 1}: Neutrilin asked: ${turn.questions.join(' ')} User answered: ${turn.answer}`).join('\n');
@@ -241,6 +348,9 @@ module.exports = {
   RESPONSE_SCHEMA,
   mealAnalysisSchema,
   normalizeAnalysis,
+  paniPuriOfflineEstimate,
+  offlineFoodEstimate,
+  unavailableFallback,
   validateImage,
   createMealAgentService,
 };

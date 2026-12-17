@@ -52,6 +52,34 @@ test('pani puri without a piece count asks a follow-up before estimating', async
   assert.equal(result.totals.calories, 0);
 });
 
+test('offline pani puri estimate uses the answered piece count and source reference', async () => {
+  const service = createMealAgentService({ ai: null });
+  const prompt = await service.analyze({ description: 'panipuri' });
+  const result = await service.analyze({
+    description: 'panipuri',
+    clarifications: [{ questions: prompt.clarifying_questions, answer: '6 puris with potato filling' }],
+  });
+  assert.equal(result.needs_clarification, false);
+  assert.equal(result.items[0].quantity, '6 pieces');
+  assert.equal(result.totals.calories, 225);
+  assert.match(result.sources[0].url, /topdietitianalka/);
+});
+
+test('offline mode returns a graceful state rather than a server error for unsupported foods', async () => {
+  const result = await createMealAgentService({ ai: null }).analyze({ description: 'kimchi jjigae' });
+  assert.equal(result.is_food, false);
+  assert.match(result.coach_feedback, /don’t have an offline reference/i);
+});
+
+test('offline food catalog estimates a bowl of lentil soup instead of showing the setup error', async () => {
+  const result = await createMealAgentService({ ai: null }).analyze({ description: 'a bowl of lentil soup' });
+  assert.equal(result.is_food, true);
+  assert.equal(result.meal_type, 'lunch');
+  assert.equal(result.items[0].quantity, '1 bowl (~1.5 cups)');
+  assert.equal(result.totals.calories, 210);
+  assert.match(result.sources[0].title, /Rutgers/);
+});
+
 test('a stated pani puri piece count proceeds to the estimator', async () => {
   let called = false;
   const service = createMealAgentService({

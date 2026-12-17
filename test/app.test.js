@@ -274,12 +274,24 @@ test('authenticated users can complete and retrieve their profile', async () => 
   } });
   assert.equal(unansweredMeal.status, 422);
 
-  const mealAgentNotConfigured = await request(app)
+  const firstOfflineTurn = await request(app)
     .post('/foods/analyze')
     .set(auth)
-    .send({ description: 'a bowl of lentil soup' });
-  assert.equal(mealAgentNotConfigured.status, 503);
-  assert.match(mealAgentNotConfigured.body.error, /GEMINI_API_KEY/);
+    .send({ description: 'panipuri' });
+  assert.equal(firstOfflineTurn.status, 200);
+  assert.equal(firstOfflineTurn.body.needs_clarification, true);
+  const offlineEstimate = await request(app)
+    .post('/foods/analyze')
+    .set(auth)
+    .send({ description: 'panipuri', clarifications: [{ questions: firstOfflineTurn.body.clarifying_questions, answer: '6 puris with potato filling' }] });
+  assert.equal(offlineEstimate.status, 200);
+  assert.equal(offlineEstimate.body.totals.calories, 225);
+  const unsupportedOfflineFood = await request(app)
+    .post('/foods/analyze')
+    .set(auth)
+    .send({ description: 'a bowl of kimchi jjigae' });
+  assert.equal(unsupportedOfflineFood.status, 200);
+  assert.equal(unsupportedOfflineFood.body.is_food, false);
 
   const firstWeight = await request(app)
     .post('/progress/weight')

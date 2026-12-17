@@ -73,11 +73,14 @@ export default function Login({ onLogin, sessionExpired = false }) {
     <main className="login-page">
       <div className="login-shell">
         <section className="login-story" aria-label="About Neutrilin">
+          <div className="login-cover-photo" aria-hidden="true">
+            <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=85&w=1400&auto=format&fit=crop" alt="" />
+          </div>
           <div className="story-top"><BrandLockup /></div>
 
           <div className="story-copy">
-            <span className="story-eyebrow"><Sparkles size={14} /> A LITTLE MORE IN TUNE</span>
-            <h2>Feel good about<br />the <span>small things.</span></h2>
+            <span className="story-eyebrow"><Sparkles size={14} /> FOOD, WITH A LITTLE MORE CONTEXT</span>
+            <h2>Make room<br />for <span>real life.</span></h2>
             <p>Understand what you eat, notice your everyday patterns, and keep your wellbeing journey feeling like yours.</p>
             <div className="story-stat">
               <span className="story-stat-icon"><Activity size={17} /></span>
@@ -85,7 +88,7 @@ export default function Login({ onLogin, sessionExpired = false }) {
             </div>
           </div>
 
-          <div className="story-foot"><Leaf size={13} /> A STEADIER WAY TO CHECK IN WITH YOURSELF</div>
+          <div className="story-foot"><Leaf size={13} /> A FOOD JOURNAL, NOT A SCORECARD</div>
         </section>
 
         <section className="login-form-panel" aria-labelledby="login-heading">

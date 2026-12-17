@@ -243,7 +243,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
           </div>
         </div>
         <span className={`agent-status${services?.mealAnalysis === false ? ' agent-status-unavailable' : ''}`}>
-          <span className="online-dot" /> {services?.mealAnalysis === false ? 'GEMINI SETUP NEEDED' : services?.mealAnalysis ? 'GEMINI FOOD AGENT' : 'CHECKING AI…'}
+          <span className="online-dot" /> {services?.mealAnalysis === false ? 'OFFLINE FOOD MODE' : services?.mealAnalysis ? 'GEMINI FOOD AGENT' : 'CHECKING AI…'}
         </span>
       </div>
 
@@ -259,6 +259,10 @@ export default function AddFoodForm({ onAdded, logDate }) {
       </div>
 
       {entryMode === 'ai' && (
+        <>
+        {services?.mealAnalysis === false && <div role="status" className="ai-offline-note">
+          <strong>Neutrilin is in offline food mode.</strong> It can estimate foods like lentil soup, rice, dal, roti, dosa, idli, samosa, and pani puri. Use USDA lookup or manual entry for other foods; Gemini adds open-ended meal analysis and photos.
+        </div>}
         <form onSubmit={analyzeMeal} className="meal-agent-form">
           <label className="meal-input-label" htmlFor="meal-description">MEAL DESCRIPTION</label>
           <textarea
@@ -288,6 +292,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
             </div>
           )}
         </form>
+        </>
       )}
 
       {entryMode === 'usda' && (
@@ -326,7 +331,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
           <div className="meal-result-topline">
             <div>
               <span className="meal-result-eyebrow"><Check size={13} /> NEUTRILIN FOOD ASSISTANT</span>
-              <h4>{meal.is_food ? `${meal.meal_type[0].toUpperCase()}${meal.meal_type.slice(1)} estimate` : 'Let’s try that again'}</h4>
+              <h4>{meal.is_food ? `${meal.meal_type[0].toUpperCase()}${meal.meal_type.slice(1)} estimate` : services?.mealAnalysis === false ? 'Offline estimate unavailable' : 'Let’s try that again'}</h4>
             </div>
             {meal.is_food && <span className="balance-score"><Activity size={14} /> Balance {meal.health_score}/10</span>}
           </div>
@@ -365,7 +370,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
               </button>
             </>
           ) : <p className="meal-coach-feedback">{meal.coach_feedback}</p>}
-          <p className="meal-estimate-disclaimer">Nutrition values are estimates, especially for photos and meals without measured portions.</p>
+          {meal.is_food && <p className="meal-estimate-disclaimer">Nutrition values are estimates, especially for photos and meals without measured portions.</p>}
           {meal.sources?.length > 0 && <div className="meal-source-list" aria-label="Nutrition reference links">
             <span>REFERENCE LINKS</span>
             {meal.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title}</a>)}
