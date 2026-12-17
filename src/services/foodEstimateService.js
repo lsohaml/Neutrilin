@@ -11,7 +11,10 @@ function parseQuantity(input) {
   }
   const amount = Number(match[1]);
   const unit = match[2].trim().replace(/\.$/, '');
-  if (!unit || /^(g|gram|grams|kg|kilogram|kilograms|mg|oz|ounce|ounces|lb|lbs|pound|pounds)$/.test(unit)) {
+  if (!unit) {
+    throw unprocessable('Add a unit to the amount, such as “150 g”, “1 cup”, or “1 serving”.');
+  }
+  if (/^(g|gram|grams|kg|kilogram|kilograms|mg|oz|ounce|ounces|lb|lbs|pound|pounds)$/.test(unit)) {
     const factor = { kg: 1000, kilogram: 1000, kilograms: 1000, mg: 0.001, oz: 28.3495, ounce: 28.3495, ounces: 28.3495, lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592 }[unit] || 1;
     return { kind: 'weight', grams: amount * factor, label: input.trim() };
   }
@@ -39,7 +42,8 @@ function portionGramsFor(portion, parsed) {
   const description = normalize(`${portion.portionDescription || ''} ${portion.modifier || ''}`);
   const requested = parsed.unit;
   const unitAliases = {
-    cup: ['cup', 'cups'], tablespoon: ['tablespoon', 'tbsp'], teaspoon: ['teaspoon', 'tsp'],
+    cup: ['cup', 'cups'], tablespoon: ['tablespoon', 'tbsp'], tbsp: ['tablespoon', 'tbsp'],
+    teaspoon: ['teaspoon', 'tsp'], tsp: ['teaspoon', 'tsp'],
     slice: ['slice', 'slices'], piece: ['piece', 'pieces'], serving: ['serving', 'portion'],
     medium: ['medium'], large: ['large'], small: ['small'], clove: ['clove', 'cloves'],
     patty: ['patty', 'patties'], fillet: ['fillet', 'filet'], handful: ['handful'],

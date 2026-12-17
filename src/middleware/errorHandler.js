@@ -18,6 +18,10 @@ function errorHandler(error, req, res, next) { // eslint-disable-line no-unused-
     return res.status(400).json({ error: 'Request body must be valid JSON.', code: 'INVALID_JSON' });
   }
 
+  if (error?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large. Food photos must be smaller than 4 MB.', code: 'PAYLOAD_TOO_LARGE' });
+  }
+
   if (error?.code === 'P2002') {
     return res.status(409).json({ error: 'A record with those details already exists.', code: 'CONFLICT' });
   }

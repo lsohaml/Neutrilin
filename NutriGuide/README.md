@@ -32,11 +32,12 @@ For a different API host, create `.env` from `.env.example` and set `VITE_API_BA
 - Sign up / sign in
 - Dashboard with today's live calorie summary and meal entries
 - Manual food logging
-- Neutrilin Food Agent estimates portions from USDA FoodData Central calorie matches; review a match before logging
+- Gemini meal analysis from casual text or JPEG, PNG, and WebP food photos, with estimated calories and macros saved to the log
+- USDA FoodData Central calorie lookup; review a match before logging
 - Profile save/retrieve
 - Goal save/retrieve
 - Progress weight logging and history
 - AI suggestions page using `/suggestions`
 - Nutrient flags page using `/nutrient-flags`
 
-The API's own restrictions still apply. In particular, personalized calorie targets require the profile fields accepted by the backend. The in-house food lookup agent uses USDA FoodData Central and does not need `GEMINI_API_KEY`; wellness suggestions still need that key. Use a USDA key for regular development rather than relying on the limited `DEMO_KEY`. Portion and nutrition figures are estimates and can vary by preparation and brand.
+Configure `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash` in the API `.env` for AI meal/photo analysis and daily suggestions; the key stays on the server. AI nutrition values and photo portions are estimates and may vary with ingredients and preparation. USDA calorie lookup uses the server's `USDA_API_KEY`; use a personal key for regular development instead of the limited `DEMO_KEY`.

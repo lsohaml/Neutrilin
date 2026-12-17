@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Activity, Brain, Flame, Ruler, Scale, Trash2 } from 'lucide-react';
 import AddFoodForm from '../components/AddFoodForm';
 import { api } from '../api';
+import { dateQuery, localTimeZone } from '../dates';
+import { useLocalToday } from '../useLocalToday';
 
 function Stat({ title, value, unit }) {
   return (
@@ -21,9 +23,10 @@ export default function Dashboard() {
   const [profile, setProfile] = useState(null);
   const [needsProfile, setNeedsProfile] = useState(false);
   const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = useLocalToday();
 
   useEffect(() => {
     let cancelled = false;
@@ -32,14 +35,14 @@ export default function Dashboard() {
       try {
         const [profileRes, logsRes] = await Promise.all([
           api('/profile'),
-          api(`/logs?date=${today}`),
+          api(`/logs?${dateQuery(today)}`),
         ]);
         if (cancelled) return;
 
         setProfile(profileRes);
 
         try {
-          const summaryRes = await api(`/logs/summary?date=${today}`);
+          const summaryRes = await api(`/logs/summary?${dateQuery(today)}`);
           if (cancelled) return;
           setSummary(summaryRes);
           setNeedsProfile(false);
@@ -61,6 +64,8 @@ export default function Dashboard() {
         }
       } catch (loadErr) {
         if (!cancelled) setErr(loadErr.message);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
 
@@ -71,8 +76,10 @@ export default function Dashboard() {
   }, [today, refreshKey]);
 
   async function removeMeal(id) {
+    if (!window.confirm('Remove this meal from today’s log?')) return;
     try {
-      await api(`/logs/${id}`, { method: 'DELETE' });
+      await api(`/logs/${id}?timeZone=${encodeURIComponent(localTimeZone())}`, { method: 'DELETE' });
+      setLoading(true);
       setRefreshKey((k) => k + 1);
     } catch (deleteErr) {
       setErr(deleteErr.message);
@@ -82,6 +89,14 @@ export default function Dashboard() {
   const intake = summary?.caloriesConsumed ?? 0;
   const target = summary?.calorieTarget ?? 0;
   const percent = target ? Math.min(100, Math.round((intake / target) * 100)) : 0;
+  const macroTotals = (summary?.entries || []).reduce((totals, entry) => {
+    totals.protein += entry.proteinG || 0;
+    totals.carbs += entry.carbsG || 0;
+    totals.fat += entry.fatG || 0;
+    totals.fiber += entry.fiberG || 0;
+    totals.sugar += entry.sugarG || 0;
+    return totals;
+  }, { protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0 });
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -91,7 +106,7 @@ export default function Dashboard() {
         <p>A quick look at your meals, daily energy, and progress.</p>
       </header>
 
-      <AddFoodForm onAdded={() => setRefreshKey((k) => k + 1)} />
+      <AddFoodForm logDate={today} onAdded={() => { setLoading(true); setRefreshKey((k) => k + 1); }} />
 
       {needsProfile && (
         <div className="mt-4 p-4 rounded-2xl bg-amber-50 border border-amber-100 text-amber-900 text-sm flex flex-wrap items-center justify-between gap-3">
@@ -103,8 +118,9 @@ export default function Dashboard() {
       )}
 
       {err && (
-        <div className="mt-4 p-4 rounded-2xl bg-red-50 border border-red-100 text-red-700 text-sm">
+        <div role="alert" className="mt-4 p-4 rounded-2xl bg-red-50 border border-red-100 text-red-700 text-sm flex items-center justify-between gap-3">
           {err}
+          <button type="button" onClick={() => { setLoading(true); setErr(''); setRefreshKey((key) => key + 1); }} className="font-bold underline">Retry</button>
         </div>
       )}
 
@@ -146,6 +162,12 @@ export default function Dashboard() {
               <b className="text-lg">{summary?.remainingCalories ?? '—'} kcal</b>
             </div>
           </div>
+
+          {summary?.overTargetCalories > 0 && (
+            <p className="relative z-10 mt-3 text-sm text-emerald-100">
+              {summary.overTargetCalories} kcal above the estimate. One day does not define your health; continue with your usual routine.
+            </p>
+          )}
 
           <p className="relative z-10 mt-5 text-xs text-slate-400">
             Calorie and portion values are estimates for general tracking. They are not medical advice.
@@ -205,6 +227,18 @@ export default function Dashboard() {
         <Stat title="Today's target" value={summary?.calorieTarget} unit="kcal" />
       </div>
 
+      <section className="mt-5 bg-white rounded-3xl p-6 border border-slate-100 shadow-sm" aria-label="Today's estimated macros">
+        <div className="flex items-center justify-between gap-3">
+          <div><h3 className="font-bold text-lg">Nutrition so far</h3><p className="text-sm text-slate-500 mt-1">Estimated totals from AI-analyzed meals.</p></div>
+          <span className="text-xs text-slate-400">{localTimeZone()}</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {Object.entries({ Protein: macroTotals.protein, Carbohydrates: macroTotals.carbs, Fat: macroTotals.fat, Fiber: macroTotals.fiber, Sugar: macroTotals.sugar }).map(([label, value]) => (
+            <div key={label} className="p-3 rounded-2xl bg-slate-50"><span className="block text-xs text-slate-500">{label}</span><strong className="mt-1 block text-lg text-slate-900">{value.toFixed(1)}<small className="ml-1 text-xs font-medium text-slate-400">g</small></strong></div>
+          ))}
+        </div>
+      </section>
+
       <section className="mt-6 bg-white rounded-3xl p-6 md:p-7 border border-slate-100 shadow-sm">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -215,10 +249,19 @@ export default function Dashboard() {
         </div>
 
         <div className="mt-4 divide-y divide-slate-100">
-          {summary?.entries?.length ? (
+          {loading ? (
+            <p className="text-slate-400 py-5" role="status">Loading today&apos;s meals…</p>
+          ) : summary?.entries?.length ? (
             summary.entries.map((entry) => (
               <div key={entry.id} className="flex items-center justify-between gap-4 py-3">
-                <span className="text-slate-700 truncate">{entry.name}</span>
+                <div className="min-w-0">
+                  <p className="text-slate-700 truncate">{entry.name}</p>
+                  {entry.proteinG != null && (
+                    <p className="text-xs text-slate-400 mt-1">
+                      P {entry.proteinG}g · C {entry.carbsG}g · F {entry.fatG}g · Fiber {entry.fiberG}g
+                    </p>
+                  )}
+                </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <b>{entry.calories} kcal</b>
                   <button
@@ -233,7 +276,7 @@ export default function Dashboard() {
               </div>
             ))
           ) : (
-            <p className="text-slate-400 py-5">No meals logged today.</p>
+            <p className="text-slate-400 py-5">No meals logged today. Add your first meal above whenever you&apos;re ready.</p>
           )}
         </div>
       </section>

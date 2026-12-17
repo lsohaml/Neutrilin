@@ -19,7 +19,7 @@ const conditionSchema = z.object({
 });
 
 const medicalRecordSchema = z.object({
-  medicalRecord: z.string().trim().min(10, 'Medical record must be at least 10 characters.').max(10000),
+  medicalRecord: z.string().trim().max(10000),
 });
 
 const goalSchema = z
@@ -30,6 +30,9 @@ const goalSchema = z
   })
   .refine((goal) => goal.targetWeightKg !== undefined || goal.targetBmi !== undefined, {
     message: 'Set a target weight or target BMI.',
+  })
+  .refine((goal) => !(goal.targetWeightKg !== undefined && goal.targetBmi !== undefined), {
+    message: 'Choose either a target weight or target BMI, not both.',
   })
   .refine((goal) => !goal.targetDate || goal.targetDate >= new Date(new Date().toDateString()), {
     message: 'Target date must be today or later.',
@@ -96,7 +99,7 @@ function createProfileController(prisma) {
         const { medicalRecord } = parseWithSchema(
           medicalRecordSchema,
           req.body,
-          'Enter a medical record between 10 and 10,000 characters.',
+          'Enter a medical record summary of 10,000 characters or fewer.',
         );
         const existingProfile = await prisma.profile.findUnique({ where: { userId: req.user.id } });
         if (!existingProfile) {

@@ -10,7 +10,7 @@ test('AI suggestions are grounded in the saved daily data and then cached', asyn
   const prisma = {
     profile: { findUnique: async () => ({ currentWeightKg: 70, heightCm: 170, age: 30, sexForCalculation: 'female', activityLevel: 'moderately_active' }) },
     weightGoal: { findUnique: async () => ({ targetWeightKg: 65 }) },
-    dailyLog: { findUnique: async () => ({ caloriesConsumed: 1000 }) },
+    foodEntry: { findMany: async () => [{ name: 'Oatmeal', calories: 300, proteinG: 10, carbsG: 54, fatG: 5, fiberG: 8, sugarG: 1 }] },
     medicalCondition: { findMany: async () => [{ name: 'Type 2 diabetes' }] },
     suggestionCache: {
       findUnique: async () => cachedRecord,
@@ -20,15 +20,17 @@ test('AI suggestions are grounded in the saved daily data and then cached', asyn
   const ai = { generate: async (prompt) => {
     calls += 1;
     lastPrompt = prompt;
-    return '{"suggestions":[{"suggestion":"Choose a balanced lunch.","why":"You have logged 1,000 kcal against your target."}]}';
+    return '{"suggestions":[{"suggestion":"Choose a balanced lunch.","why":"You have logged 300 kcal against your target."}]}';
   } };
   const service = createSuggestionService({ prisma, ai, now });
 
   const fresh = await service.getTodaySuggestions('user-1');
   assert.equal(fresh.cached, false);
-  assert.equal(fresh.suggestions[0].why, 'You have logged 1,000 kcal against your target.');
-  assert.match(lastPrompt, /Today logged calories: 1000 kcal/);
+  assert.equal(fresh.suggestions[0].why, 'You have logged 300 kcal against your target.');
+  assert.match(lastPrompt, /Today logged calories: 300 kcal/);
   assert.match(lastPrompt, /Dietary fiber/);
+  assert.match(lastPrompt, /Estimated macro totals from AI-analyzed meals/);
+  assert.match(lastPrompt, /protein_g/);
 
   const cached = await service.getTodaySuggestions('user-1');
   assert.equal(cached.cached, true);

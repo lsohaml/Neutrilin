@@ -7,7 +7,7 @@ const DEMO_EMAIL = 'demo@neutrilin.local';
 const DEMO_PASSWORD = 'DemoPassword123';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, sessionExpired = false }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -95,6 +95,8 @@ export default function Login({ onLogin }) {
             {isSignup ? 'Create an account to keep your meals and progress together.' : 'Sign in to pick up where you left off.'}
           </p>
 
+          {sessionExpired && <p className="auth-hint mb-4" role="status">Your session ended. Sign in again to continue.</p>}
+
           <div className="auth-mode-switch" role="tablist" aria-label="Account access">
             <button type="button" role="tab" aria-selected={!isSignup} onClick={() => switchMode('login')}>
               Sign in
@@ -181,7 +183,7 @@ export default function Login({ onLogin }) {
             </button>
           </form>
 
-          {!isSignup && (
+          {!isSignup && import.meta.env.DEV && (
             <div className="demo-access">
               <span className="demo-divider"><span>OR TAKE A LOOK</span></span>
               <button type="button" disabled={busy} onClick={() => authenticate(DEMO_EMAIL, DEMO_PASSWORD, 'login')} className="auth-demo-button">

@@ -22,6 +22,7 @@ export default function Profile() {
   const [bmi, setBmi] = useState(null);
   const [calorieTarget, setCalorieTarget] = useState(null);
   const [status, setStatus] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -75,6 +76,7 @@ export default function Profile() {
 
   async function saveProfile(event) {
     event.preventDefault();
+    setSaving(true);
     setStatus(null);
     try {
       const payload = {
@@ -89,11 +91,14 @@ export default function Profile() {
       setRefreshKey((k) => k + 1);
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function saveGoal(event) {
     event.preventDefault();
+    setSaving(true);
     setStatus(null);
     try {
       const payload = {
@@ -106,11 +111,14 @@ export default function Profile() {
       setRefreshKey((k) => k + 1);
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function saveRecord(event) {
     event.preventDefault();
+    setSaving(true);
     setStatus(null);
     try {
       await api('/profile/medical-record', {
@@ -120,12 +128,15 @@ export default function Profile() {
       setStatus({ type: 'success', text: 'Medical record summary saved.' });
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function addCondition(event) {
     event.preventDefault();
     if (!newCondition.name.trim()) return;
+    setSaving(true);
     setStatus(null);
     try {
       await api('/profile/medical-conditions', {
@@ -140,16 +151,22 @@ export default function Profile() {
       setRefreshKey((k) => k + 1);
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function removeCondition(id) {
+    if (!window.confirm('Remove this condition from your profile?')) return;
+    setSaving(true);
     setStatus(null);
     try {
       await api(`/profile/medical-conditions/${id}`, { method: 'DELETE' });
       setRefreshKey((k) => k + 1);
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -164,7 +181,7 @@ export default function Profile() {
 
       {status && (
         <div
-          role="status"
+          role={status.type === 'error' ? 'alert' : 'status'}
           className={`p-4 rounded-2xl text-sm font-medium ${
             status.type === 'error'
               ? 'bg-red-50 border border-red-100 text-red-700'
@@ -203,6 +220,7 @@ export default function Profile() {
               Height (cm)
               <input
                 value={profileForm.heightCm}
+                required
                 onChange={(e) => setProfileForm({ ...profileForm, heightCm: e.target.value })}
                 type="number"
                 step="0.1"
@@ -215,6 +233,7 @@ export default function Profile() {
               Weight (kg)
               <input
                 value={profileForm.currentWeightKg}
+                required
                 onChange={(e) => setProfileForm({ ...profileForm, currentWeightKg: e.target.value })}
                 type="number"
                 step="0.1"
@@ -224,7 +243,7 @@ export default function Profile() {
               />
             </label>
             <label className="text-sm font-semibold text-slate-700">
-              Age
+            Age for adult estimates (18+)
               <input
                 value={profileForm.age}
                 onChange={(e) => setProfileForm({ ...profileForm, age: e.target.value })}
@@ -264,15 +283,16 @@ export default function Profile() {
 
           <button
             type="submit"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-bold transition-colors"
+            disabled={saving}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-bold transition-colors disabled:opacity-50"
           >
-            Save profile
+            {saving ? 'Saving…' : 'Save profile'}
           </button>
         </form>
       </Card>
 
       <Card title="Weight goal" subtitle="Provide a target weight or target BMI with an optional target date.">
-        <form onSubmit={saveGoal} className="space-y-4">
+          <form onSubmit={saveGoal} className="space-y-4">
           <div className="grid md:grid-cols-3 gap-4">
             <label className="text-sm font-semibold text-slate-700">
               Target weight (kg)
@@ -308,11 +328,13 @@ export default function Profile() {
               />
             </label>
           </div>
+          <p className="text-xs text-slate-500">Choose one goal type. Calorie targets are estimates for adults and are not a medical plan.</p>
           <button
             type="submit"
-            className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-xl font-bold transition-colors"
+            disabled={saving}
+            className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-xl font-bold transition-colors disabled:opacity-50"
           >
-            Save goal
+            {saving ? 'Saving…' : 'Save goal'}
           </button>
         </form>
       </Card>
@@ -338,7 +360,7 @@ export default function Profile() {
           />
           <button
             type="submit"
-            disabled={!newCondition.name.trim()}
+            disabled={saving || !newCondition.name.trim()}
             className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Plus size={17} />
@@ -357,6 +379,7 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => removeCondition(item.id)}
+                  disabled={saving}
                   className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50"
                   aria-label={`Remove ${item.name}`}
                 >
@@ -369,7 +392,7 @@ export default function Profile() {
 
         <form onSubmit={saveRecord} className="pt-5 border-t border-slate-100 space-y-3">
           <label className="block text-sm font-semibold text-slate-700">
-            Personal medical-record summary (optional, min 10 characters)
+            Personal medical-record summary (optional)
             <textarea
               value={medicalRecord}
               onChange={(e) => setMedicalRecord(e.target.value)}
@@ -381,10 +404,10 @@ export default function Profile() {
           </label>
           <button
             type="submit"
-            disabled={medicalRecord.trim().length < 10}
+            disabled={saving}
             className="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl font-bold text-sm disabled:opacity-50"
           >
-            Save summary
+            {saving ? 'Saving…' : medicalRecord.trim() ? 'Save summary' : 'Clear summary'}
           </button>
         </form>
       </Card>

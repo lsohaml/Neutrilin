@@ -65,13 +65,20 @@ model DailyLog {
 }
 
 model FoodEntry {
-  id        String   @id @default(cuid())
-  userId    String
-  name      String
-  calories  Int
-  loggedAt  DateTime
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String   @id @default(cuid())
+  userId            String
+  name              String
+  calories          Int
+  mealType          String?
+  proteinG          Float?
+  carbsG            Float?
+  fatG              Float?
+  fiberG            Float?
+  sugarG            Float?
+  nutritionAnalysis Json?
+  loggedAt          DateTime
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, loggedAt])
 }

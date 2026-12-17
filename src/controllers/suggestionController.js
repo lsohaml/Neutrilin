@@ -2,7 +2,7 @@ function createSuggestionController(service) {
   return {
     async getSuggestions(req, res, next) {
       try {
-        const result = await service.getTodaySuggestions(req.user.id);
+        const result = await service.getTodaySuggestions(req.user.id, req.query.timeZone || 'UTC');
         return res.json({
           ...result,
           disclaimer:

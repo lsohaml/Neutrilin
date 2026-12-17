@@ -8,6 +8,8 @@ export default function Progress() {
   const [data, setData] = useState(null);
   const [weight, setWeight] = useState('');
   const [msg, setMsg] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -16,9 +18,11 @@ export default function Progress() {
     async function fetchProgress() {
       try {
         const res = await api('/progress');
-        if (!cancelled) setData(res);
+        if (!cancelled) { setData(res); setMsg(null); }
       } catch (err) {
         if (!cancelled) setMsg({ type: 'error', text: err.message });
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
 
@@ -37,6 +41,7 @@ export default function Progress() {
     }
 
     try {
+      setSaving(true);
       await api('/progress/weight', {
         method: 'POST',
         body: JSON.stringify({ weightKg: numericWeight }),
@@ -46,10 +51,13 @@ export default function Progress() {
       setRefreshKey((k) => k + 1);
     } catch (err) {
       setMsg({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function removeWeight(id) {
+    if (!window.confirm('Remove this weight entry?')) return;
     try {
       await api(`/progress/weight/${id}`, { method: 'DELETE' });
       setRefreshKey((k) => k + 1);
@@ -79,19 +87,21 @@ export default function Progress() {
             step="0.1"
             min={25}
             max={400}
+            required
             placeholder="Weight in kg (e.g. 71.5)"
             className="flex-1 p-3.5 bg-slate-50 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500"
           />
           <button
             type="submit"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3.5 rounded-xl font-bold transition-colors"
+            disabled={saving || !weight}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3.5 rounded-xl font-bold transition-colors disabled:opacity-50"
           >
-            Log weight
+            {saving ? 'Saving…' : 'Log weight'}
           </button>
         </form>
 
         {msg && (
-          <p
+          <p role={msg.type === 'error' ? 'alert' : 'status'}
             className={`mt-4 text-sm font-medium ${
               msg.type === 'error' ? 'text-red-600' : 'text-emerald-700'
             }`}
@@ -121,9 +131,9 @@ export default function Progress() {
         )}
       </Card>
 
-      {chartData.length > 1 && (
+        {chartData.length > 1 && (
         <Card title="Weight trend">
-          <div className="h-64 w-full">
+          <div className="h-64 w-full" role="img" aria-label={`Weight history chart with ${chartData.length} recorded measurements`}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -144,7 +154,9 @@ export default function Progress() {
       )}
 
       <Card title="Recorded entries">
-        {data?.entries?.length ? (
+        {loading ? <p role="status" className="text-sm text-slate-400">Loading weight history…</p> : msg?.type === 'error' && !data ? (
+          <div className="flex items-center justify-between gap-3 text-sm text-red-700"><span>{msg.text}</span><button type="button" onClick={() => { setLoading(true); setRefreshKey((key) => key + 1); }} className="font-semibold underline">Retry</button></div>
+        ) : data?.entries?.length ? (
           <div className="divide-y divide-slate-100">
             {data.entries.map((entry) => (
               <div key={entry.id} className="flex items-center justify-between py-3">

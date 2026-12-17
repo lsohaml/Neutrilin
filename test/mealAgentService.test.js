@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createMealAgentService, SYSTEM_INSTRUCTION, RESPONSE_SCHEMA, validateImage } = require('../src/services/mealAgentService');
+
+function mealResponse(overrides = {}) {
+  return {
+    is_food: true,
+    meal_type: 'lunch',
+    items: [
+      { name: 'Lentil soup', quantity: '1 medium bowl', calories: 230, protein_g: 14.2, carbs_g: 38, fat_g: 3.1, fiber_g: 12, sugar_g: 4 },
+      { name: 'Sourdough toast', quantity: '2 slices', calories: 180, protein_g: 6, carbs_g: 34, fat_g: 2, fiber_g: 2, sugar_g: 2 },
+    ],
+    totals: { calories: 999, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 },
+    health_score: 8,
+    coach_feedback: 'This meal includes fiber and protein. Add water if you like. A third sentence should be removed.',
+    ...overrides,
+  };
+}
+
+test('meal agent requests the strict response schema and recalculates totals from items', async () => {
+  let request;
+  const service = createMealAgentService({
+    ai: { generateStructured: async (options) => { request = options; return { text: JSON.stringify(mealResponse()) }; } },
+  });
+
+  const result = await service.analyze({ description: 'lentil soup and sourdough', quantity: '' });
+  assert.equal(request.config.systemInstruction, SYSTEM_INSTRUCTION);
+  assert.equal(request.config.responseSchema, RESPONSE_SCHEMA);
+  assert.match(request.contents[0].parts[0].text, /choose a realistic standard serving/i);
+  assert.equal(result.totals.calories, 410);
+  assert.equal(result.totals.protein_g, 20.2);
+  assert.equal(result.coach_feedback, 'This meal includes fiber and protein. Add water if you like.');
+});
+
+test('meal agent passes an optional validated image as inlineData', async () => {
+  let request;
+  const service = createMealAgentService({
+    ai: { generateStructured: async (options) => { request = options; return { text: JSON.stringify(mealResponse()) }; } },
+  });
+  const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString('base64');
+
+  await service.analyze({ description: '', image: { mimeType: 'image/png', data: pngHeader } });
+  assert.deepEqual(request.contents[0].parts[1].inlineData, { mimeType: 'image/png', data: pngHeader });
+});
+
+test('non-food input is normalized to an empty, neutral analysis', async () => {
+  const service = createMealAgentService({
+    ai: { generateStructured: async () => ({ text: JSON.stringify(mealResponse({
+      is_food: false,
+      items: [],
+      totals: { calories: 12, protein_g: 2, carbs_g: 3, fat_g: 4, fiber_g: 1, sugar_g: 2 },
+      health_score: 1,
+      coach_feedback: 'Please describe a meal. This is sentence two. This is sentence three.',
+    })) }) },
+  });
+
+  const result = await service.analyze({ description: 'hello' });
+  assert.deepEqual(result.items, []);
+  assert.deepEqual(result.totals, { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 });
+  assert.equal(result.health_score, 5);
+  assert.equal(result.coach_feedback, 'Please describe a meal. This is sentence two.');
+});
+
+test('image validation rejects unsupported types and mismatched content', () => {
+  assert.throws(() => validateImage({ mimeType: 'image/gif', data: 'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' }), /JPEG, PNG, or WebP/);
+  assert.throws(() => validateImage({ mimeType: 'image/png', data: Buffer.from('not a png').toString('base64') }), /does not match/);
+});

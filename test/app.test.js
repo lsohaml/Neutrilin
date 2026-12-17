@@ -120,7 +120,10 @@ const app = createApp(prisma);
 test('health endpoint reports OK', async () => {
   const response = await request(app).get('/health');
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { status: 'ok' });
+  assert.equal(response.body.status, 'ok');
+  assert.equal(response.body.features.mealAnalysis, false);
+  assert.equal(response.body.features.dailyInsights, false);
+  assert.equal(typeof response.body.features.foodDatabase, 'boolean');
   assert.ok(response.headers['x-request-id']);
 });
 
@@ -197,6 +200,10 @@ test('authenticated users can complete and retrieve their profile', async () => 
   assert.equal(record.status, 200);
   assert.match(record.body.medicalRecord, /User-entered summary/);
 
+  const clearedRecord = await request(app).post('/profile/medical-record').set(auth).send({ medicalRecord: '' });
+  assert.equal(clearedRecord.status, 200);
+  assert.equal(clearedRecord.body.medicalRecord, '');
+
   const condition = await request(app)
     .post('/profile/medical-conditions')
     .set(auth)
@@ -210,6 +217,12 @@ test('authenticated users can complete and retrieve their profile', async () => 
   assert.equal(goal.status, 200);
   assert.equal(goal.body.goal.targetWeightKg, 65);
 
+  const conflictingGoal = await request(app)
+    .post('/profile/goal')
+    .set(auth)
+    .send({ targetWeightKg: 65, targetBmi: 22 });
+  assert.equal(conflictingGoal.status, 400);
+
   const calorieTarget = await request(app).get('/calorie-target').set(auth);
   assert.equal(calorieTarget.status, 200);
   assert.equal(calorieTarget.body.direction, 'lose');
@@ -222,17 +235,39 @@ test('authenticated users can complete and retrieve their profile', async () => 
   const food = await request(app)
     .post('/logs')
     .set(auth)
-    .send({ name: 'Oatmeal', calories: 320, loggedAt: '2026-09-01T08:00:00.000Z' });
+    .send({ name: 'Oatmeal', calories: 320, loggedAt: '2026-08-31T20:00:00.000Z', timeZone: 'Asia/Kolkata' });
   assert.equal(food.status, 201);
   assert.equal(food.body.caloriesConsumed, 320);
 
-  const summary = await request(app).get('/logs/summary?date=2026-09-01').set(auth);
+  const summary = await request(app).get('/logs/summary?date=2026-09-01&timeZone=Asia%2FKolkata').set(auth);
   assert.equal(summary.status, 200);
   assert.equal(summary.body.remainingCalories, 1431);
 
-  const deleteFood = await request(app).delete(`/logs/${food.body.entry.id}`).set(auth);
+  const deleteFood = await request(app).delete(`/logs/${food.body.entry.id}?timeZone=Asia%2FKolkata`).set(auth);
   assert.equal(deleteFood.status, 200);
   assert.equal(deleteFood.body.caloriesConsumed, 0);
+
+  const mealAnalysis = {
+    is_food: true,
+    meal_type: 'lunch',
+    items: [{ name: 'Lentil soup', quantity: '1 bowl', calories: 230, protein_g: 14, carbs_g: 38, fat_g: 3, fiber_g: 12, sugar_g: 4 }],
+    totals: { calories: 230, protein_g: 14, carbs_g: 38, fat_g: 3, fiber_g: 12, sugar_g: 4 },
+    health_score: 8,
+    coach_feedback: 'A filling lunch estimate.',
+  };
+  const savedAnalysis = await request(app).post('/logs').set(auth).send({ nutritionAnalysis: mealAnalysis });
+  assert.equal(savedAnalysis.status, 201);
+  assert.equal(savedAnalysis.body.entry.calories, 230);
+  assert.equal(savedAnalysis.body.entry.proteinG, 14);
+  assert.deepEqual(savedAnalysis.body.entry.nutritionAnalysis, mealAnalysis);
+  await request(app).delete(`/logs/${savedAnalysis.body.entry.id}`).set(auth);
+
+  const mealAgentNotConfigured = await request(app)
+    .post('/foods/analyze')
+    .set(auth)
+    .send({ description: 'a bowl of lentil soup' });
+  assert.equal(mealAgentNotConfigured.status, 503);
+  assert.match(mealAgentNotConfigured.body.error, /GEMINI_API_KEY/);
 
   const firstWeight = await request(app)
     .post('/progress/weight')

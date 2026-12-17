@@ -54,12 +54,60 @@ function AuthenticatedShell({ user, onLogout }) {
   );
 }
 
+function BootSplash({ leaving }) {
+  return (
+    <div className={`boot-splash${leaving ? ' is-leaving' : ''}`} role="status" aria-label="Opening Neutrilin">
+      <div className="splash-glow splash-glow-one" />
+      <div className="splash-glow splash-glow-two" />
+      <div className="splash-content">
+        <div className="splash-orbit"><span /><BrandMark className="splash-brand-mark" /></div>
+        <div className="splash-wordmark">Neutri<span>lin</span></div>
+        <p>FOOD · ENERGY · WELLBEING</p>
+        <div className="splash-progress"><span /></div>
+      </div>
+      <span className="splash-signature">A LITTLE MORE IN TUNE</span>
+    </div>
+  );
+}
+
 export default function App() {
   const initialSession = getStoredSession();
   const [user, setUser] = useState(() => initialSession.user);
   const [checking, setChecking] = useState(() => Boolean(initialSession.token));
   const [connectionError, setConnectionError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const [splashVisible, setSplashVisible] = useState(() => {
+    try {
+      return sessionStorage.getItem('neutrilin_intro_seen') !== 'yes'
+        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch { return false; }
+  });
+  const [splashLeaving, setSplashLeaving] = useState(false);
+
+  useEffect(() => {
+    function expireSession() {
+      clearStoredSession();
+      setUser(null);
+      setChecking(false);
+      setSessionExpired(true);
+    }
+    window.addEventListener('neutrilin:session-expired', expireSession);
+    return () => window.removeEventListener('neutrilin:session-expired', expireSession);
+  }, []);
+
+  useEffect(() => {
+    if (!splashVisible) return undefined;
+    const leaveTimer = window.setTimeout(() => setSplashLeaving(true), 1050);
+    const doneTimer = window.setTimeout(() => {
+      try { sessionStorage.setItem('neutrilin_intro_seen', 'yes'); } catch { /* storage may be unavailable */ }
+      setSplashVisible(false);
+    }, 1550);
+    return () => {
+      window.clearTimeout(leaveTimer);
+      window.clearTimeout(doneTimer);
+    };
+  }, [splashVisible]);
 
   useEffect(() => {
     const { token } = getStoredSession();
@@ -101,40 +149,39 @@ export default function App() {
 
   if (checking) {
     return (
-      <div className="loading-screen">
-        <div className="loading-mark"><BrandMark /></div>
-        <p>Connecting to Neutrilin…</p>
-      </div>
+      <>
+        <div className="loading-screen"><div className="loading-mark"><BrandMark /></div><p>Connecting to Neutrilin…</p></div>
+        {splashVisible && <BootSplash leaving={splashLeaving} />}
+      </>
     );
   }
 
   if (connectionError && !user) {
     return (
-      <div className="login-page">
-        <div className="connection-card">
-          <h2 className="text-xl font-bold text-slate-900">Unable to reach Neutrilin API</h2>
-          <p className="text-sm text-slate-500 mt-2">{connectionError}</p>
-          <div className="mt-6 flex gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                setChecking(true);
-                setRetryCount((c) => c + 1);
-              }}
-              className="auth-submit connection-action"
-            >
-              Retry
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="auth-switch connection-signout"
-            >
-              Sign out
-            </button>
+      <>
+        <div className="login-page">
+          <div className="connection-card">
+            <h2 className="text-xl font-bold text-slate-900">Unable to reach Neutrilin API</h2>
+            <p className="text-sm text-slate-500 mt-2">{connectionError}</p>
+            <div className="mt-6 flex gap-3 justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setChecking(true);
+                  setRetryCount((c) => c + 1);
+                }}
+                className="auth-submit connection-action"
+              >
+                Retry
+              </button>
+              <button type="button" onClick={handleLogout} className="auth-switch connection-signout">
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+        {splashVisible && <BootSplash leaving={splashLeaving} />}
+      </>
     );
   }
 
@@ -145,10 +192,11 @@ export default function App() {
       ) : (
         <Suspense fallback={<div className="loading-screen"><div className="loading-mark"><BrandMark /></div><p>Opening Neutrilin…</p></div>}>
           <Routes>
-            <Route path="*" element={<Login onLogin={(loggedInUser) => setUser(loggedInUser)} />} />
+            <Route path="*" element={<Login sessionExpired={sessionExpired} onLogin={(loggedInUser) => { setSessionExpired(false); setUser(loggedInUser); }} />} />
           </Routes>
         </Suspense>
       )}
+      {splashVisible && <BootSplash leaving={splashLeaving} />}
     </BrowserRouter>
   );
 }

@@ -14,7 +14,7 @@ Open the local website URL printed by the command. To configure a fresh checkout
 
 Available endpoints:
 
-- `GET /health`
+- `GET /health` for API status and enabled-feature flags (no secret values)
 - `POST /auth/signup` with `email` and `password`
 - `POST /auth/login` with `email` and `password`
 - `GET /health/me` with `Authorization: Bearer <token>`
@@ -25,11 +25,13 @@ Available endpoints:
 - `GET /calorie-target` for an explainable, safety-bounded daily calorie estimate
 - `GET /nutrient-flags` for conservative nutrition considerations tied to conditions the user entered
 - `GET /suggestions` for cached, data-grounded AI wellness suggestions (requires `GEMINI_API_KEY`)
-- `POST /logs`, `GET /logs?date=`, and `GET /logs/summary?date=` for manual meal logging and calorie budget tracking
+- `POST /foods/analyze` for Gemini text/photo meal analysis (authenticated; JPEG, PNG, WebP up to 4 MB)
+- `POST /foods/estimate` for USDA FoodData Central calorie matches
+- `POST /logs`, `GET /logs?date=YYYY-MM-DD&timeZone=Asia%2FKolkata`, and `GET /logs/summary` for meal logging and daily summaries. `timeZone` is an IANA zone and defaults to UTC for API clients that omit it.
 
-The `FoodEntry` model stores each reviewed food estimate with its calorie total.
+The `FoodEntry` model stores calories, estimated macros, meal type, and the complete structured Gemini response for analyzed meals. Photo bytes are sent for analysis but are not saved to the food log.
 
-The Neutrilin frontend in `NutriGuide/` estimates a logged portion: enter a food and amount, review USDA FoodData Central matches, then choose one before it is added to the log. The in-house Neutrilin Food Agent parses supported quantities and calculates calories from USDA food and portion data; it does not need a Gemini key. Estimates can vary with preparation and portion size. Set `USDA_API_KEY` for food lookup; `DEMO_KEY` is provided only for initial exploration and has lower rate limits. `GEMINI_API_KEY` remains required for wellness suggestions.
+The Neutrilin frontend in `NutriGuide/` can analyze a casual meal description or food photo with Gemini, review the estimated calories/macros and coaching note, then save the full response to the food log. It supports local-calendar-day logging, past-date meal entry, date navigation, in-day search, CSV export, and daily macro summaries. The agent defaults to a typical portion when the amount is omitted. Photo and portion estimates are approximate; the separate USDA lookup provides database-backed calorie matches. Configure `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash` in the API `.env` for meal analysis and wellness suggestions. See [docs/gemini-meal-agent.md](docs/gemini-meal-agent.md) for the prompt, schema, and SDK call. Use a personal `USDA_API_KEY` for regular lookups; the shared demo key is rate-limited.
 
 Progress endpoints: `POST /progress/weight` logs a periodic weight; `GET /progress` returns the history and a clearly labeled, simple time-to-goal illustration.
 

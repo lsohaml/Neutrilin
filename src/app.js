@@ -17,6 +17,7 @@ const { createLogRoutes } = require('./routes/logRoutes');
 const { createFoodController } = require('./controllers/foodController');
 const { createFoodRoutes } = require('./routes/foodRoutes');
 const { createFoodEstimateService } = require('./services/foodEstimateService');
+const { createMealAgentService } = require('./services/mealAgentService');
 const { createProgressController } = require('./controllers/progressController');
 const { createProgressRoutes } = require('./routes/progressRoutes');
 const { requestContext } = require('./middleware/requestContext');
@@ -56,18 +57,24 @@ function createApp(prisma, ai = null) {
   app.use(requestContext);
   app.use(securityHeaders);
   app.use(cors(createCorsOptions()));
-  app.use(express.json({ limit: '20kb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   const authRateLimiter = createRateLimiter({ windowMs: 60_000, max: 60 });
 
   app.use('/auth', authRateLimiter, createAuthRoutes(createAuthController(prisma)));
-  app.use('/health', createHealthRoutes());
+  app.use('/health', createHealthRoutes({
+    geminiConfigured: Boolean(ai),
+    usdaConfigured: Boolean(process.env.USDA_API_KEY && process.env.USDA_API_KEY !== 'DEMO_KEY'),
+  }));
   app.use('/profile', createProfileRoutes(createProfileController(prisma)));
   app.use('/calorie-target', createCalorieRoutes(createCalorieController(prisma)));
   app.use('/nutrient-flags', createNutrientRoutes(createNutrientController(prisma)));
   app.use('/suggestions', createSuggestionRoutes(createSuggestionController(createSuggestionService({ prisma, ai }))));
   app.use('/logs', createLogRoutes(createLogController(prisma)));
-  app.use('/foods', createFoodRoutes(createFoodController(createFoodEstimateService())));
+  app.use('/foods', createFoodRoutes(createFoodController({
+    foodEstimateService: createFoodEstimateService(),
+    mealAgentService: createMealAgentService({ ai }),
+  })));
   app.use('/progress', createProgressRoutes(createProgressController(prisma)));
 
   app.use(notFound);
