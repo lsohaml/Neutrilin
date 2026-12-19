@@ -189,8 +189,8 @@ export default function App() {
       <>
         <div className="login-page">
           <div className="connection-card">
-            <h2 className="text-xl font-bold text-slate-900">Unable to reach Neutrilin API</h2>
-            <p className="text-sm text-slate-500 mt-2">{connectionError}</p>
+            <h2 className="text-xl font-bold text-slate-900">Neutrilin can’t connect right now</h2>
+            <p className="text-sm text-slate-500 mt-2">Please check your connection and try again.</p>
             <div className="mt-6 flex gap-3 justify-center">
               <button
                 type="button"

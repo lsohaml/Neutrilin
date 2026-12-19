@@ -233,7 +233,7 @@ function offlineFoodEstimate(description, quantity) {
       || (/soup|dal|rajma|chole|sambar|rice|biryani|pasta|pav bhaji/i.test(food.name) ? 'lunch' : 'snack'),
     items: [{ name: food.name, quantity: amountText, ...itemValues }],
     totals: itemValues, health_score: 5,
-    coach_feedback: `Offline reference estimate for a typical ${food.serving} serving. Your recipe and portion may differ, so adjust the amount if needed.`,
+    coach_feedback: `Based on a typical ${food.serving} serving. Your recipe and portion may differ, so adjust the amount if needed.`,
   }));
 }
 
@@ -253,7 +253,7 @@ function paniPuriOfflineEstimate({ description, quantity, clarifications }) {
   return normalizeAnalysis(JSON.stringify({
     is_food: true, needs_clarification: false, clarifying_questions: [], sources: [PANIPURI_REFERENCE],
     meal_type: 'snack',
-    items: [{ name: `Pani puri (${fillings}; offline reference estimate)`, quantity: `${count} pieces`, ...values }],
+    items: [{ name: `Pani puri (${fillings})`, quantity: `${count} pieces`, ...values }],
     totals: values, health_score: 5,
     coach_feedback: 'This is a rough estimate: one six-piece serving is commonly estimated around 200–250 kcal. Filling, puri size, and chutney can change it.',
   }));
@@ -265,7 +265,7 @@ function unavailableFallback() {
     meal_type: 'snack', items: [],
     totals: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 },
     health_score: 5,
-    coach_feedback: 'I don’t have an offline reference for this food yet. Try a simpler food name, use USDA lookup or manual entry, or connect Gemini for open-ended estimates.',
+    coach_feedback: 'I don’t have a nutrition estimate for that food yet. Try a simpler name, search food references, or enter the calories yourself.',
   }));
 }
 

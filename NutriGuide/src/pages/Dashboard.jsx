@@ -229,7 +229,7 @@ export default function Dashboard() {
 
       <section className="mt-5 bg-white rounded-3xl p-6 border border-slate-100 shadow-sm" aria-label="Today's estimated macros">
         <div className="flex items-center justify-between gap-3">
-          <div><h3 className="font-bold text-lg">Nutrition so far</h3><p className="text-sm text-slate-500 mt-1">Estimated totals from AI-analyzed meals.</p></div>
+          <div><h3 className="font-bold text-lg">Nutrition so far</h3><p className="text-sm text-slate-500 mt-1">Estimated totals from meals you’ve added.</p></div>
           <span className="text-xs text-slate-400">{localTimeZone()}</span>
         </div>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">

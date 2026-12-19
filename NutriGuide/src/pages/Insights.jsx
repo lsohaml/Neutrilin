@@ -27,7 +27,7 @@ export default function Insights() {
         setSuggestionErr(null);
       } else {
         setSuggestionErr({
-          message: sugResult.reason?.message || 'Unable to load AI suggestions.',
+          message: sugResult.reason?.message || 'Your daily suggestions couldn’t be loaded. Please try again.',
           status: sugResult.reason?.status || 0,
         });
       }
@@ -36,7 +36,7 @@ export default function Insights() {
         setFlagsRes(flagResult.value);
         setFlagsErr('');
       } else {
-        setFlagsErr(flagResult.reason?.message || 'Unable to load nutrition considerations.');
+        setFlagsErr(flagResult.reason?.message || 'Nutrition notes couldn’t be loaded. Please try again.');
       }
 
       setLoading(false);
@@ -52,11 +52,11 @@ export default function Insights() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
         <h2 className="text-3xl font-bold text-slate-900">Insights</h2>
-        <p className="text-slate-500 mt-1">Data-grounded wellness guidance from the Neutrilin API.</p>
+        <p className="text-slate-500 mt-1">Helpful ideas based on your meals and profile.</p>
       </div>
 
       <Card
-        title="AI wellness suggestions"
+        title="Ideas for your day"
         subtitle={suggestionsRes?.cached ? 'Showing today’s cached suggestions.' : 'Grounded in your profile and daily log.'}
         action={<button type="button" onClick={() => { setLoading(true); setRefreshKey((key) => key + 1); }} disabled={loading} className="text-sm font-semibold text-emerald-700 disabled:opacity-50">{loading ? 'Refreshing…' : 'Refresh'}</button>}
       >

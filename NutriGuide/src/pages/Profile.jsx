@@ -175,7 +175,7 @@ export default function Profile() {
       <div>
         <h2 className="text-3xl font-bold text-slate-900">Profile &amp; Goals</h2>
         <p className="text-slate-500 mt-1">
-          Configure your measurements, calorie target inputs, and self-reported health notes.
+          Add your measurements, daily estimate details, and any health notes you’d like to keep.
         </p>
       </div>
 

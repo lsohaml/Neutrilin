@@ -243,13 +243,13 @@ export default function AddFoodForm({ onAdded, logDate }) {
           </div>
         </div>
         <span className={`agent-status${services?.mealAnalysis === false ? ' agent-status-unavailable' : ''}`}>
-          <span className="online-dot" /> {services?.mealAnalysis === false ? 'OFFLINE FOOD MODE' : services?.mealAnalysis ? 'GEMINI FOOD AGENT' : 'CHECKING AI…'}
+          <span className="online-dot" /> {services?.mealAnalysis === false ? 'QUICK ESTIMATES' : services?.mealAnalysis ? 'FOOD ESTIMATES' : 'READY SOON…'}
         </span>
       </div>
 
       <div className="agent-mode-tabs" role="tablist" aria-label="Meal entry options">
         {[
-          ['ai', 'AI meal'], ['usda', 'USDA lookup'], ['manual', 'Manual'],
+          ['ai', 'Meal estimate'], ['usda', 'Food search'], ['manual', 'Enter calories'],
         ].map(([mode, label]) => (
           <button key={mode} type="button" role="tab" aria-selected={entryMode === mode} onClick={() => switchMode(mode)}>
             {mode === 'ai' ? <Sparkles size={14} /> : mode === 'usda' ? <Search size={14} /> : <Plus size={14} />}
@@ -261,7 +261,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
       {entryMode === 'ai' && (
         <>
         {services?.mealAnalysis === false && <div role="status" className="ai-offline-note">
-          <strong>Neutrilin is in offline food mode.</strong> It can estimate foods like lentil soup, rice, dal, roti, dosa, idli, samosa, and pani puri. Use USDA lookup or manual entry for other foods; Gemini adds open-ended meal analysis and photos.
+          <strong>Quick estimates are available for common foods.</strong> Try lentil soup, rice, dal, roti, dosa, idli, samosa, or pani puri. You can also search food references or enter calories yourself.
         </div>}
         <form onSubmit={analyzeMeal} className="meal-agent-form">
           <label className="meal-input-label" htmlFor="meal-description">MEAL DESCRIPTION</label>
@@ -297,7 +297,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
 
       {entryMode === 'usda' && (
         <>
-        {services?.foodDatabase === false && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">USDA lookup needs a personal <code>USDA_API_KEY</code>. The shared demo key may be rate-limited; AI estimates and manual entry are still available.</div>}
+        {services?.foodDatabase === false && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Food search isn’t available right now. Try a meal estimate or enter the calories yourself.</div>}
         <form onSubmit={lookupUSDA} className="grid md:grid-cols-[1fr_180px_auto] gap-3">
           <label className="text-xs font-bold text-slate-500">FOOD
             <input value={food} onChange={(event) => setFood(event.target.value)} placeholder="e.g. cooked white rice" className="mt-2 w-full p-4 bg-slate-50 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900" maxLength={140} />
@@ -306,7 +306,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
             <input value={quantity} onChange={(event) => setQuantity(event.target.value)} placeholder="e.g. 1 cup" className="mt-2 w-full p-4 bg-slate-50 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900" maxLength={80} />
           </label>
           <button type="submit" disabled={busy || !food.trim() || !quantity.trim()} className="self-end bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 disabled:opacity-50">
-            <Search size={18} /> {busy ? 'Searching…' : 'Search USDA'}
+            <Search size={18} /> {busy ? 'Searching…' : 'Search foods'}
           </button>
         </form>
         </>
@@ -331,7 +331,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
           <div className="meal-result-topline">
             <div>
               <span className="meal-result-eyebrow"><Check size={13} /> NEUTRILIN FOOD ASSISTANT</span>
-              <h4>{meal.is_food ? `${meal.meal_type[0].toUpperCase()}${meal.meal_type.slice(1)} estimate` : services?.mealAnalysis === false ? 'Offline estimate unavailable' : 'Let’s try that again'}</h4>
+              <h4>{meal.is_food ? `${meal.meal_type[0].toUpperCase()}${meal.meal_type.slice(1)} estimate` : services?.mealAnalysis === false ? 'Quick estimate unavailable' : 'Let’s try that again'}</h4>
             </div>
             {meal.is_food && <span className="balance-score"><Activity size={14} /> Balance {meal.health_score}/10</span>}
           </div>
@@ -381,13 +381,13 @@ export default function AddFoodForm({ onAdded, logDate }) {
       {estimate && entryMode === 'usda' && (
         <div className="mt-5 p-4 md:p-5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2">
-            <div><p className="font-bold text-emerald-950">Matches for “{estimate.searchTerm}” · {estimate.quantityText}</p><p className="text-xs text-emerald-800 mt-1">Choose the closest match from {estimate.source}.</p></div>
+            <div><p className="font-bold text-emerald-950">Matches for “{estimate.searchTerm}” · {estimate.quantityText}</p><p className="text-xs text-emerald-800 mt-1">Choose the closest nutrition match.</p></div>
             <span className="text-xs font-semibold text-emerald-800">Review before logging</span>
           </div>
           <div className="mt-3 grid gap-2">
             {estimate.options.map((option, index) => (
               <label key={option.fdcId} className={`flex items-center justify-between gap-4 p-3 rounded-xl border cursor-pointer ${selected === index ? 'bg-white border-emerald-400' : 'bg-white/60 border-emerald-100'}`}>
-                <span className="flex items-center gap-3 min-w-0"><input type="radio" name="food-match" checked={selected === index} onChange={() => setSelected(index)} className="accent-emerald-600" /><span className="text-sm text-slate-700 truncate">{option.name}<span className="block text-xs text-slate-400">{option.portionGrams} g · {option.caloriesPer100g} kcal / 100 g · {option.dataType}</span></span></span>
+                <span className="flex items-center gap-3 min-w-0"><input type="radio" name="food-match" checked={selected === index} onChange={() => setSelected(index)} className="accent-emerald-600" /><span className="text-sm text-slate-700 truncate">{option.name}<span className="block text-xs text-slate-400">{option.portionGrams} g · {option.caloriesPer100g} kcal / 100 g</span></span></span>
                 <b className="shrink-0 text-slate-900">{option.calories} kcal</b>
               </label>
             ))}

@@ -41,6 +41,19 @@ export class ApiError extends Error {
   }
 }
 
+function publicErrorMessage(message, status) {
+  const text = String(message || 'Something went wrong. Please try again.');
+  if (/gemini|google.?genai|neutrilin ai|usda|api key|api server|database server|postgres|prisma|not configured/i.test(text)) {
+    if (/usda/i.test(text)) return 'Food search isn’t available right now. Try a meal estimate or enter calories yourself.';
+    if (/gemini|google.?genai|neutrilin ai|meal analysis|meal estimate|not configured/i.test(text)) return 'Meal estimates aren’t available right now. You can still search food references or enter calories yourself.';
+    if (/api key/i.test(text)) return 'That feature isn’t available right now. Please try another way to add your meal.';
+    return 'Neutrilin can’t connect right now. Please try again in a moment.';
+  }
+  if (/request failed \(\d+\)/i.test(text)) return 'That didn’t work just now. Please try again.';
+  if (status >= 500) return 'Neutrilin ran into a problem. Please try again in a moment.';
+  return text;
+}
+
 export function getStoredSession() {
   const token = readStorage(TOKEN_KEY) || memorySession?.token || null;
   if (!token) return { token: null, user: null };
@@ -84,7 +97,7 @@ export async function api(path, options = {}) {
     }
     if (callerSignal?.aborted) throw error;
     throw new ApiError(
-      'Cannot reach the Neutrilin API server. Please make sure the backend is running.',
+      'Neutrilin can’t connect right now. Please check your connection and try again.',
       { status: 0, code: 'NETWORK_ERROR' },
     );
   } finally {
@@ -106,7 +119,7 @@ export async function api(path, options = {}) {
       clearStoredSession();
       window.dispatchEvent(new CustomEvent('neutrilin:session-expired'));
     }
-    throw new ApiError(data?.error || `Request failed (${response.status})`, {
+    throw new ApiError(publicErrorMessage(data?.error || `Request failed (${response.status})`, response.status), {
       status: response.status,
       code: data?.code || 'HTTP_ERROR',
       details: data?.details || null,
