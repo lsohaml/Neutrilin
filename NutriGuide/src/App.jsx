@@ -60,7 +60,20 @@ function BootSplash({ leaving }) {
       <div className="splash-glow splash-glow-one" />
       <div className="splash-glow splash-glow-two" />
       <div className="splash-content">
-        <div className="splash-orbit"><span /><BrandMark className="splash-brand-mark" /></div>
+        <div className="splash-orbit">
+          <span />
+          <div className="splash-plate" aria-hidden="true">
+            <svg viewBox="0 0 56 56" fill="none">
+              <circle cx="28" cy="28" r="23" stroke="currentColor" strokeOpacity=".34" />
+              <circle cx="28" cy="28" r="18.5" stroke="currentColor" strokeOpacity=".58" />
+              <path d="M15 30c2-5 6-7.7 10.6-7.5.4 5.3-2.8 9.2-8.5 10.2" fill="#74e59a" />
+              <path d="M17.4 31.2c2.2-2.8 4.4-4.7 7-6.1" stroke="#d7f4c4" strokeLinecap="round" strokeWidth="1.2" />
+              <circle cx="34.5" cy="23.5" r="3.15" fill="#e5a079" />
+              <circle cx="39.1" cy="28.5" r="1.8" fill="#d8c07d" />
+              <path d="M29 36.5c3.7-3.6 7.3-4.6 11-3.4-1.7 3.7-5.4 5.5-10.6 4.8" fill="#a8c97c" />
+            </svg>
+          </div>
+        </div>
         <div className="splash-wordmark">Neutri<span>lin</span></div>
         <p>FOOD · ENERGY · WELLBEING</p>
         <div className="splash-progress"><span /></div>

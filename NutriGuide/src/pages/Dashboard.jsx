@@ -102,7 +102,7 @@ export default function Dashboard() {
     <div className="max-w-6xl mx-auto">
       <header className="page-heading mb-8">
         <p className="page-eyebrow">YOUR DAILY SNAPSHOT</p>
-        <h2>Your day, in focus</h2>
+        <h2>Your day, <span className="page-heading-emphasis">in focus</span></h2>
         <p>A quick look at your meals, daily energy, and progress.</p>
       </header>
 
