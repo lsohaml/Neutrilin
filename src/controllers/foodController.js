@@ -13,7 +13,7 @@ const analyzeSchema = z.object({
   image: z.object({
     mimeType: z.string().refine((type) => SUPPORTED_IMAGE_TYPES.has(type), 'Use a JPEG, PNG, or WebP food photo.'),
     data: z.string().min(1, 'Choose a readable food image.').max(5_600_000),
-  }).optional(),
+  }).nullable().optional(),
   clarifications: z.array(z.object({
     questions: z.array(z.string().trim().min(1).max(180)).min(1).max(2),
     answer: z.string().trim().min(1).max(500),

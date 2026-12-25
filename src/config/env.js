@@ -19,6 +19,7 @@ function validateEnvironment() {
  * Returns centralized, normalized runtime configuration from environment variables.
  */
 function getEnvConfig() {
+  const nodeEnv = process.env.NODE_ENV || 'development';
   const jwtSecret = process.env.JWT_SECRET;
   if (!jwtSecret) {
     throw new Error('JWT_SECRET environment variable is required.');
@@ -30,7 +31,7 @@ function getEnvConfig() {
     .filter(Boolean);
 
   return {
-    nodeEnv: process.env.NODE_ENV || 'development',
+    nodeEnv,
     port: Number(process.env.PORT || 4000),
     jwtSecret,
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
@@ -38,7 +39,7 @@ function getEnvConfig() {
     corsOrigins,
     geminiApiKey: process.env.GEMINI_API_KEY || '',
     geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-    usdaApiKey: process.env.USDA_API_KEY || 'DEMO_KEY',
+    usdaApiKey: process.env.USDA_API_KEY || (nodeEnv === 'development' ? 'DEMO_KEY' : ''),
   };
 }
 

@@ -206,34 +206,125 @@ const OFFLINE_FOODS = [
   { aliases: ['cooked pasta', 'pasta'], name: 'Cooked pasta', serving: '1 cup (140 g)', grams: 140, values: { calories: 220, protein_g: 8, carbs_g: 43, fat_g: 1.3, fiber_g: 2.5, sugar_g: 1 }, sources: [] },
 ];
 
+const AMOUNT_WORDS = { ...COUNT_WORDS, a: 1, an: 1, half: 0.5, quarter: 0.25, 'a dozen': 12, '1/2': 0.5, '1/4': 0.25 };
+const AMOUNT_TOKEN = '(\\d+(?:\\.\\d+)?|1/2|1/4|a dozen|quarter|half|a|an|one|two|three|four|five|six|seven|eight|nine|ten|dozen)';
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function aliasPattern(alias) {
+  return alias.split(/\s+/).map((word) => `${escapeRegex(word)}(?:s|es)?`).join('\\s+');
+}
+
+function parseAmount(token) {
+  return Number(token) || AMOUNT_WORDS[token?.toLowerCase()] || null;
+}
+
 function amountFactor(description, quantity, food) {
   const text = `${quantity} ${description}`.toLowerCase();
-  const match = text.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|a)\s*(cups?|bowls?|plates?|pieces?|slices?|medium|large|small|g|grams?)\b/);
+  const unitPattern = '(cups?|bowls?|plates?|pieces?|pcs?|slices?|medium|large|small|servings?|g|grams?|kg|ml|ounces?|oz)';
+  const unitMatch = text.match(new RegExp(`\\b${AMOUNT_TOKEN}\\s*${unitPattern}\\b`, 'i'));
+  const halfUnitMatch = text.match(new RegExp(`\\b(half|quarter)\\s+(?:of\\s+)?(?:a\\s+)?${unitPattern}\\b`, 'i'));
+  const countMatch = food.aliases.map((alias) => text.match(new RegExp(`\\b${AMOUNT_TOKEN}\\s+(?:(?:small|medium|large)\\s+)?${aliasPattern(alias)}\\b`, 'i'))).find(Boolean);
+  const standalone = quantity.trim().match(new RegExp(`^${AMOUNT_TOKEN}$`, 'i'));
+  const match = halfUnitMatch || unitMatch || countMatch || standalone;
   if (!match) return { factor: 1, quantity: food.serving };
-  const amount = Number(match[1]) || COUNT_WORDS[match[1]] || 1;
-  const unit = match[2].replace(/s$/, '');
+  const isHalfUnit = Boolean(halfUnitMatch);
+  const rawUnit = (isHalfUnit ? halfUnitMatch[2] : unitMatch?.[2])?.toLowerCase() || '';
+  const amount = isHalfUnit ? (halfUnitMatch[1].toLowerCase() === 'half' ? 0.5 : 0.25) : parseAmount(match[1]);
+  if (!amount) return { factor: 1, quantity: food.serving };
+  const unit = ({ pcs: 'piece', pieces: 'piece', bowls: 'bowl', plates: 'plate', slices: 'slice', servings: 'serving', grams: 'gram', ounces: 'ounce', oz: 'ounce' }[rawUnit] || rawUnit.replace(/s$/, ''));
   const servingUnit = food.serving.match(/\b(cup|bowl|plate|piece|slice|medium|large|small|g)\b/i)?.[1]?.toLowerCase() || 'serving';
   const conversion = { bowl: servingUnit === 'cup' ? 1.5 : 1, plate: servingUnit === 'bowl' ? 1.5 : 1, medium: 1, large: 1.4, small: 0.7 };
-  const factor = unit === 'g' || unit === 'gram' ? amount / food.grams
-    : unit === servingUnit || (unit === 'piece' && servingUnit === 'medium') ? amount
-      : conversion[unit] || 1;
-  return { factor, quantity: `${amount} ${unit}${amount === 1 ? '' : 's'}${unit === 'bowl' && servingUnit === 'cup' ? ` (~${(amount * 1.5).toFixed(amount * 1.5 % 1 ? 1 : 0)} cups)` : ''}` };
+  const grams = unit === 'kg' ? amount * 1000 : unit === 'ounce' ? amount * 28.35 : amount;
+  const factor = ['g', 'gram', 'kg', 'ounce', 'ml'].includes(unit) ? grams / food.grams
+    : !unit || unit === servingUnit || (unit === 'piece' && ['medium', 'large', 'small'].includes(servingUnit)) ? amount
+      : conversion[unit] ? amount * conversion[unit] : amount;
+  const labelUnit = unit || 'serving';
+  return { factor, quantity: `${amount} ${labelUnit}${amount === 1 ? '' : 's'}${unit === 'bowl' && servingUnit === 'cup' ? ` (~${(amount * 1.5).toFixed(amount * 1.5 % 1 ? 1 : 0)} cups)` : ''}` };
 }
 
 function offlineFoodEstimate(description, quantity) {
-  const text = `${description} ${quantity}`.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-  const food = [...OFFLINE_FOODS].sort((a, b) => Math.max(...b.aliases.map((alias) => alias.length)) - Math.max(...a.aliases.map((alias) => alias.length)))
-    .find((candidate) => candidate.aliases.some((alias) => new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)));
-  if (!food) return null;
-  const { factor, quantity: amountText } = amountFactor(description, quantity, food);
-  const itemValues = Object.fromEntries(Object.entries(food.values).map(([key, value]) => [key, key === 'calories' ? Math.round(value * factor) : Number((value * factor).toFixed(1))]));
+  const text = `${description} ${quantity}`.toLowerCase();
+  const segments = description.split(/[,;+]|\band\b|\bwith\b/i).map((part) => part.trim()).filter(Boolean);
+  const matched = segments.map((segment) => {
+    const food = [...OFFLINE_FOODS]
+      .filter((candidate) => candidate.aliases.some((alias) => new RegExp(`\\b${aliasPattern(alias)}\\b`, 'i').test(segment)))
+      .sort((a, b) => Math.max(...b.aliases.map((alias) => alias.length)) - Math.max(...a.aliases.map((alias) => alias.length)))[0];
+    return food ? { food, segment } : null;
+  }).filter(Boolean);
+  if (!matched.length) return null;
+  const distinct = matched.filter((entry, index, all) => all.findIndex((candidate) => candidate.food.name === entry.food.name) === index).slice(0, 20);
+  const items = distinct.map(({ food, segment }) => {
+    const { factor, quantity: amountText } = amountFactor(segment, distinct.length === 1 ? quantity : '', food);
+    const values = Object.fromEntries(Object.entries(food.values).map(([key, value]) => [key, key === 'calories' ? Math.round(value * factor) : Number((value * factor).toFixed(1))]));
+    return { name: food.name, quantity: amountText, ...values };
+  });
+  const sources = distinct.flatMap(({ food }) => food.sources).filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index);
   return normalizeAnalysis(JSON.stringify({
-    is_food: true, needs_clarification: false, clarifying_questions: [], sources: food.sources,
-    meal_type: /\b(breakfast|lunch|dinner)\b/i.exec(`${description} ${quantity}`)?.[1]?.toLowerCase()
-      || (/soup|dal|rajma|chole|sambar|rice|biryani|pasta|pav bhaji/i.test(food.name) ? 'lunch' : 'snack'),
-    items: [{ name: food.name, quantity: amountText, ...itemValues }],
-    totals: itemValues, health_score: 5,
-    coach_feedback: `Based on a typical ${food.serving} serving. Your recipe and portion may differ, so adjust the amount if needed.`,
+    is_food: true, needs_clarification: false, clarifying_questions: [], sources,
+    meal_type: /\b(breakfast|lunch|dinner)\b/i.exec(text)?.[1]?.toLowerCase()
+      || (/soup|dal|rajma|chole|sambar|rice|biryani|pasta|pav bhaji/i.test(text) ? 'lunch' : 'snack'),
+    items, totals: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 }, health_score: 5,
+    coach_feedback: 'This quick estimate covers the common foods I recognized, so some ingredients may be missing. Recipes and serving sizes vary; adjust the amounts if needed.',
+  }));
+}
+function amountWordValue(token) {
+  return Number(token) || ({ ...COUNT_WORDS, a: 1, an: 1 }[String(token || '').toLowerCase()]) || 1;
+}
+
+function referenceLookupInput(description, quantity) {
+  const rawDescription = description.trim();
+  const cleanedDescription = rawDescription
+    .replace(/^(?:i\s+(?:ate|had)|i(?:'m| am) eating|please estimate)\s+/i, '')
+    .replace(/\s+(?:for\s+)?(?:breakfast|lunch|dinner|snack)\s*$/i, '')
+    .trim() || rawDescription;
+  const raw = quantity.trim() || cleanedDescription;
+  const query = cleanedDescription
+    .replace(/^\s*(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|an|a)\s*(?:(?:cups?|bowls?|plates?|pieces?|pcs?|slices?|medium|large|small|servings?|g|grams?|kg|ml|ounces?|oz)\s*)?(?:of\s+)?/i, '')
+    .trim() || cleanedDescription;
+  const unitAmount = raw.match(/^\s*(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\s*(cups?|bowls?|plates?|pieces?|pcs?|slices?|medium|large|small|servings?|g|grams?|kg|ml|ounces?|oz)\b/i);
+  if (unitAmount) return { food: query, quantity: `${unitAmount[1]} ${unitAmount[2]}` };
+
+  const count = raw.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\s+(?:(small|medium|large)\s+)?([a-z][a-z-]*)\b/i);
+  const foodToken = (count?.[3] || query.match(/\b([a-z][a-z-]*)\b/i)?.[1] || '').toLowerCase().replace(/s$/, '');
+  const countable = /^(apple|banana|orange|pear|peach|plum|kiwi|mango|avocado|egg|idli|samosa|puri|puchka|golgappa|roti|chapati|paratha|dosa|slice|piece)$/;
+  if (count && countable.test(foodToken)) {
+    const amount = amountWordValue(count[1]);
+    const size = count[2] || (/^egg$/.test(foodToken) ? 'large' : /^(apple|banana|orange|pear|peach|plum|kiwi|mango|avocado)$/.test(foodToken) ? 'medium' : 'piece');
+    return { food: query, quantity: `${amount} ${size}` };
+  }
+
+  const bareCount = raw.match(/^\s*(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\s*$/i);
+  const fruitOrEgg = query.match(/\b(apple|banana|orange|pear|peach|plum|kiwi|mango|avocado|egg)s?\b/i)?.[1]?.toLowerCase();
+  if (bareCount && fruitOrEgg) return { food: query, quantity: `${amountWordValue(bareCount[1])} ${/^egg$/.test(fruitOrEgg) ? 'large' : 'medium'}` };
+  if (bareCount) return { food: query, quantity: `${amountWordValue(bareCount[1])} serving` };
+  if (fruitOrEgg) return { food: query, quantity: /^egg$/.test(fruitOrEgg) ? '1 large' : '1 medium' };
+  return { food: query, quantity: '100 g' };
+}
+
+function foodDataReferenceEstimate(result, mealText) {
+  const match = result?.options?.[0];
+  if (!match) return null;
+  const values = {
+    calories: match.calories,
+    protein_g: match.proteinG ?? 0,
+    carbs_g: match.carbsG ?? 0,
+    fat_g: match.fatG ?? 0,
+    fiber_g: match.fiberG ?? 0,
+    sugar_g: match.sugarG ?? 0,
+  };
+  const sources = match.fdcId
+    ? [{ title: 'FoodData Central · USDA', url: `https://fdc.nal.usda.gov/food-details/${match.fdcId}/nutrients` }]
+    : [];
+  const mealType = /\b(breakfast|lunch|dinner)\b/i.exec(mealText)?.[1]?.toLowerCase() || 'snack';
+  return normalizeAnalysis(JSON.stringify({
+    is_food: true, needs_clarification: false, clarifying_questions: [], sources,
+    meal_type: mealType,
+    items: [{ name: match.name, quantity: `${result.quantityText} (${match.portionGrams} g)`, ...values }],
+    totals: values, health_score: 5,
+    coach_feedback: 'This estimate uses a close match from a food nutrition reference. Check the food and portion before saving; recipes and serving sizes can differ.',
   }));
 }
 
@@ -259,20 +350,21 @@ function paniPuriOfflineEstimate({ description, quantity, clarifications }) {
   }));
 }
 
-function unavailableFallback() {
+function unavailableFallback(feedback = 'I don’t have an offline reference for that food yet. Try a simpler name, search food references, or enter the calories yourself.') {
   return normalizeAnalysis(JSON.stringify({
     is_food: false, needs_clarification: false, clarifying_questions: [], sources: [],
     meal_type: 'snack', items: [],
     totals: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0 },
     health_score: 5,
-    coach_feedback: 'I don’t have a nutrition estimate for that food yet. Try a simpler name, search food references, or enter the calories yourself.',
+    coach_feedback: feedback,
   }));
 }
 
-function createMealAgentService({ ai }) {
+function createMealAgentService({ ai, foodEstimateService }) {
   return {
     async analyze({ description = '', quantity = '', image, clarifications = [] }) {
       if (!description.trim() && !image) throw unprocessable('Describe the meal or add a food photo.');
+      const base64 = validateImage(image);
 
       const foodName = `${description} ${quantity}`.toLowerCase().replace(/[’']/g, '');
       const paniPuriAlias = /\b(pani\s*puri|panipuri|gol\s*gappa|golgappa|puchka|phuchka)\b/.test(foodName);
@@ -289,9 +381,22 @@ function createMealAgentService({ ai }) {
         }));
       }
       if (!ai?.generateStructured) {
-        return paniPuriAlias
-          ? paniPuriOfflineEstimate({ description, quantity, clarifications })
-          : offlineFoodEstimate(description, quantity) || unavailableFallback();
+        if (paniPuriAlias) return paniPuriOfflineEstimate({ description, quantity, clarifications });
+        let referenceUnavailable = false;
+        if (foodEstimateService && description.trim()) {
+          try {
+            const lookup = referenceLookupInput(description, quantity);
+            const result = await foodEstimateService.estimate(lookup);
+            const estimated = foodDataReferenceEstimate(result, description);
+            if (estimated) return estimated;
+          } catch (error) {
+            referenceUnavailable = error.status >= 500;
+            // Keep common-food estimates available if the online reference is unavailable.
+          }
+        }
+        return offlineFoodEstimate(description, quantity) || unavailableFallback(referenceUnavailable
+          ? 'I couldn’t reach a food reference just now. Try again in a moment or enter the calories yourself.'
+          : undefined);
       }
 
       const clarificationText = clarifications.map((turn, index) => `Clarification ${index + 1}: Neutrilin asked: ${turn.questions.join(' ')} User answered: ${turn.answer}`).join('\n');
@@ -299,7 +404,6 @@ function createMealAgentService({ ai }) {
       const parts = [{
         text: `Estimate the nutrition in this meal. Ask a short clarification only if a missing detail would materially change the estimate. After two clarification rounds, proceed with a sensible assumption. If the amount is missing and a question is unnecessary, choose a realistic standard serving.\nMeal description: ${description.trim() || '(not provided; identify visible food in the photo)'}\nUser-stated amount: ${quantity.trim() || '(not specified)'}\n${clarificationText || 'No clarifications have been asked yet.'}`,
       }];
-      const base64 = validateImage(image);
       if (base64) parts.push({ inlineData: { mimeType: image.mimeType, data: base64 } });
 
       let response;
@@ -350,6 +454,8 @@ module.exports = {
   normalizeAnalysis,
   paniPuriOfflineEstimate,
   offlineFoodEstimate,
+  referenceLookupInput,
+  foodDataReferenceEstimate,
   unavailableFallback,
   validateImage,
   createMealAgentService,

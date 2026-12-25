@@ -2,6 +2,8 @@ const { notFoundError, serviceUnavailable, unprocessable } = require('../utils/e
 
 const API_ROOT = 'https://api.nal.usda.gov/fdc/v1';
 const MAX_RESULTS = 6;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const CACHE_LIMIT = 500;
 
 function parseQuantity(input) {
   const text = String(input).trim().toLowerCase().replace(/,/g, '');
@@ -30,8 +32,21 @@ function calorieValue(food) {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function nutrientValue(food, id) {
+  const nutrient = (food.foodNutrients || []).find((item) => Number(item.nutrientId ?? item.nutrient?.id) === id);
+  const value = Number(nutrient?.value ?? nutrient?.amount);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 function normalize(text) {
   return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function canonicalFoodRecord(query) {
+  if (/^apples?(?: raw)?(?: with skin)?$/.test(normalize(query))) {
+    return { fdcId: 171688, description: 'Apples, raw, with skin', dataType: 'SR Legacy' };
+  }
+  return null;
 }
 
 function portionGramsFor(portion, parsed) {
@@ -79,37 +94,51 @@ async function fetchJson(url, options) {
   return response.json();
 }
 
-function createFoodEstimateService({ apiKey = process.env.USDA_API_KEY } = {}) {
+function createFoodEstimateService({ apiKey = process.env.USDA_API_KEY || (process.env.NODE_ENV === 'development' ? 'DEMO_KEY' : '') } = {}) {
+  const cache = new Map();
   return {
     async estimate({ food, quantity }) {
       if (!apiKey) throw serviceUnavailable('Food lookup is not configured. Add a USDA_API_KEY to the server environment.');
       const parsed = parseQuantity(quantity);
-      const searchUrl = new URL(`${API_ROOT}/foods/search`);
-      searchUrl.searchParams.set('api_key', apiKey);
-      const search = await fetchJson(searchUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: food,
-          pageSize: MAX_RESULTS,
-          dataType: ['Foundation', 'SR Legacy', 'Survey (FNDDS)'],
-        }),
-      });
-      const foods = (search.foods || []).filter((item) => calorieValue(item) !== null);
-      if (!foods.length) throw notFoundError(`No USDA calorie matches found for “${food}”. Try a simpler food name.`);
-
-      let options;
-      if (parsed.kind === 'weight') {
-        options = foods.map((item) => ({ item, grams: parsed.grams }));
+      const cacheKey = `${food.trim().toLowerCase()}|${parsed.label.toLowerCase()}`;
+      const cached = cache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return cached.result;
+      if (cached) cache.delete(cacheKey);
+      const canonical = canonicalFoodRecord(food);
+      let foods;
+      if (canonical) {
+        foods = [canonical];
       } else {
-        const detailUrl = new URL(`${API_ROOT}/foods`);
-        detailUrl.searchParams.set('api_key', apiKey);
-        const details = await fetchJson(detailUrl, {
+        const searchUrl = new URL(`${API_ROOT}/foods/search`);
+        searchUrl.searchParams.set('api_key', apiKey);
+        const search = await fetchJson(searchUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fdcIds: foods.map((item) => item.fdcId) }),
+          body: JSON.stringify({
+            query: food,
+            pageSize: MAX_RESULTS,
+            dataType: ['SR Legacy', 'Survey (FNDDS)', 'Foundation'],
+          }),
         });
-        const byId = new Map((details || []).map((item) => [item.fdcId, item]));
+        const dataTypeOrder = { 'SR Legacy': 0, 'Survey (FNDDS)': 1, Foundation: 2 };
+        foods = (search.foods || [])
+          .filter((item) => calorieValue(item) !== null)
+          .sort((a, b) => (dataTypeOrder[a.dataType] ?? 9) - (dataTypeOrder[b.dataType] ?? 9));
+      }
+      if (!foods.length) throw notFoundError(`No USDA calorie matches found for “${food}”. Try a simpler food name.`);
+
+      const detailUrl = new URL(`${API_ROOT}/foods`);
+      detailUrl.searchParams.set('api_key', apiKey);
+      const details = await fetchJson(detailUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fdcIds: foods.map((item) => item.fdcId) }),
+      });
+      const byId = new Map((details || []).map((item) => [item.fdcId, item]));
+      let options;
+      if (parsed.kind === 'weight') {
+        options = foods.map((item) => ({ item: byId.get(item.fdcId) || item, grams: parsed.grams }));
+      } else {
         options = foods.map((item) => {
           const detail = byId.get(item.fdcId) || item;
           const portion = (detail.foodPortions || []).map((p) => ({ portion: p, grams: portionGramsFor(p, parsed) }))
@@ -121,13 +150,16 @@ function createFoodEstimateService({ apiKey = process.env.USDA_API_KEY } = {}) {
         }
       }
 
-      return {
+      const result = {
         searchTerm: food,
         quantityText: parsed.label,
         source: 'USDA FoodData Central',
-        agent: 'Neutrilin Food Agent',
         options: options.map(({ item, grams, portion }) => {
           const per100g = calorieValue(item);
+          const scaledNutrient = (id) => {
+            const value = nutrientValue(item, id);
+            return value === null ? null : Number(((value * grams) / 100).toFixed(1));
+          };
           return {
             fdcId: item.fdcId,
             name: item.description,
@@ -136,11 +168,19 @@ function createFoodEstimateService({ apiKey = process.env.USDA_API_KEY } = {}) {
             portionDescription: portion?.portionDescription || portion?.modifier || null,
             caloriesPer100g: Math.round(per100g * 10) / 10,
             calories: Math.round((per100g * grams) / 100),
+            proteinG: scaledNutrient(1003),
+            fatG: scaledNutrient(1004),
+            carbsG: scaledNutrient(1005),
+            fiberG: scaledNutrient(1079),
+            sugarG: scaledNutrient(2000),
           };
         }),
       };
+      if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
+      cache.set(cacheKey, { result, expiresAt: Date.now() + CACHE_TTL_MS });
+      return result;
     },
   };
 }
 
-module.exports = { createFoodEstimateService, parseQuantity, portionGramsFor };
+module.exports = { createFoodEstimateService, parseQuantity, portionGramsFor, nutrientValue, canonicalFoodRecord };

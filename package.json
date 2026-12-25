@@ -12,7 +12,6 @@
     "build": "prisma generate",
     "build:web": "npm --prefix NutriGuide run build",
     "lint": "npm --prefix NutriGuide run lint",
-    "seed": "node prisma/seed.js",
     "test": "node --test test/*.test.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

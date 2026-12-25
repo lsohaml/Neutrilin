@@ -239,7 +239,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
           <div className="food-agent-icon"><Sparkles size={19} /></div>
           <div>
             <h3>What did you have?</h3>
-            <p>Describe your meal or add a photo. Neutrilin will estimate the nutrition.</p>
+            <p>Describe what you ate; a photo is optional. Neutrilin will estimate the nutrition.</p>
           </div>
         </div>
         <span className={`agent-status${services?.mealAnalysis === false ? ' agent-status-unavailable' : ''}`}>
@@ -261,7 +261,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
       {entryMode === 'ai' && (
         <>
         {services?.mealAnalysis === false && <div role="status" className="ai-offline-note">
-          <strong>Quick estimates are available for common foods.</strong> Try lentil soup, rice, dal, roti, dosa, idli, samosa, or pani puri. You can also search food references or enter calories yourself.
+          <strong>Text estimates are still available.</strong> Common foods use a quick estimate, and other foods can be checked against nutrition references. Review the match and portion before saving.
         </div>}
         <form onSubmit={analyzeMeal} className="meal-agent-form">
           <label className="meal-input-label" htmlFor="meal-description">MEAL DESCRIPTION</label>
@@ -277,7 +277,7 @@ export default function AddFoodForm({ onAdded, logDate }) {
             </label>
             <label className="photo-picker">
               <ImagePlus size={17} />
-              <span>Add a food photo</span>
+              <span>Add an optional food photo</span>
               <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={choosePhoto} />
             </label>
             <button className="agent-submit" type="submit" disabled={busy || (!description.trim() && !photo)}>

@@ -280,6 +280,20 @@ test('authenticated users can complete and retrieve their profile', async () => 
     .send({ description: 'panipuri' });
   assert.equal(firstOfflineTurn.status, 200);
   assert.equal(firstOfflineTurn.body.needs_clarification, true);
+  const textOnlyApple = await request(app)
+    .post('/foods/analyze')
+    .set(auth)
+    .send({ description: 'apple' });
+  assert.equal(textOnlyApple.status, 200);
+  assert.equal(textOnlyApple.body.is_food, true);
+  assert.equal(textOnlyApple.body.totals.calories, 95);
+  const textOnlyAppleFromForm = await request(app)
+    .post('/foods/analyze')
+    .set(auth)
+    .send({ description: 'apple', quantity: '', image: null, clarifications: [] });
+  assert.equal(textOnlyAppleFromForm.status, 200);
+  assert.equal(textOnlyAppleFromForm.body.is_food, true);
+  assert.equal(textOnlyAppleFromForm.body.totals.calories, 95);
   const offlineEstimate = await request(app)
     .post('/foods/analyze')
     .set(auth)

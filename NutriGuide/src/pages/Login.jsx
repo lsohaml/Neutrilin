@@ -3,8 +3,6 @@ import { Activity, ArrowRight, Check, Eye, EyeOff, Leaf, LockKeyhole, Mail, Spar
 import { api, setStoredSession } from '../api';
 import BrandLockup from '../components/Brand';
 
-const DEMO_EMAIL = 'demo@neutrilin.local';
-const DEMO_PASSWORD = 'DemoPassword123';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login({ onLogin, sessionExpired = false }) {
@@ -185,15 +183,6 @@ export default function Login({ onLogin, sessionExpired = false }) {
               {!busy && <ArrowRight size={16} />}
             </button>
           </form>
-
-          {!isSignup && import.meta.env.DEV && (
-            <div className="demo-access">
-              <span className="demo-divider"><span>OR TAKE A LOOK</span></span>
-              <button type="button" disabled={busy} onClick={() => authenticate(DEMO_EMAIL, DEMO_PASSWORD, 'login')} className="auth-demo-button">
-                Explore the demo account <ArrowRight size={15} />
-              </button>
-            </div>
-          )}
 
           <p className="login-privacy"><LockKeyhole size={13} /> Your account keeps your personal tracking in one place.</p>
         </section>

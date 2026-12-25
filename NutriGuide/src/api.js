@@ -45,6 +45,7 @@ function publicErrorMessage(message, status) {
   const text = String(message || 'Something went wrong. Please try again.');
   if (/gemini|google.?genai|neutrilin ai|usda|api key|api server|database server|postgres|prisma|not configured/i.test(text)) {
     if (/usda/i.test(text)) return 'Food search isn’t available right now. Try a meal estimate or enter calories yourself.';
+    if (/suggestion/i.test(text)) return 'Daily ideas aren’t available right now. Your meals and nutrition notes are still here.';
     if (/gemini|google.?genai|neutrilin ai|meal analysis|meal estimate|not configured/i.test(text)) return 'Meal estimates aren’t available right now. You can still search food references or enter calories yourself.';
     if (/api key/i.test(text)) return 'That feature isn’t available right now. Please try another way to add your meal.';
     return 'Neutrilin can’t connect right now. Please try again in a moment.';

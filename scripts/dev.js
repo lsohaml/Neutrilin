@@ -98,14 +98,6 @@ function runMigrations() {
   if (result.status !== 0) throw new Error('Database migrations failed; fix the migration error and run npm run dev again.');
 }
 
-function seedDemoUser() {
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const result = spawnSync(npm, ['run', 'seed'], { cwd: root, stdio: 'inherit', env: process.env });
-  if (result.status !== 0) {
-    console.warn('Warning: could not seed the demo user automatically.');
-  }
-}
-
 async function findFreePort(start) {
   for (let port = start; port < start + 30; port += 1) {
     if (!(await tcpOpen('127.0.0.1', port))) return port;
@@ -131,15 +123,14 @@ async function main() {
   const db = await ensureDatabase();
   console.log(`PostgreSQL is ready at ${db.host}:${db.port}.`);
   runMigrations();
-  seedDemoUser();
   if (!process.env.GEMINI_API_KEY) console.warn('Gemini meal analysis and AI insights need GEMINI_API_KEY in .env.');
-  if (!process.env.USDA_API_KEY) console.log('Food lookup needs USDA_API_KEY in .env. AI wellness suggestions need GEMINI_API_KEY.');
+  if (!process.env.USDA_API_KEY) console.warn('Food references are using the shared USDA trial allowance. Add a personal USDA_API_KEY for regular use.');
 
   const webPort = await findFreePort(5173);
   const origins = new Set((process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean));
   origins.add(`http://localhost:${webPort}`);
   origins.add(`http://127.0.0.1:${webPort}`);
-  const apiEnv = { ...process.env, CORS_ORIGIN: [...origins].join(',') };
+  const apiEnv = { ...process.env, NODE_ENV: process.env.NODE_ENV || 'development', CORS_ORIGIN: [...origins].join(',') };
 
   const children = [];
   const startChild = (label, command, args, env, cwd = root) => {

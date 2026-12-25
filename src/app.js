@@ -52,6 +52,7 @@ function createCorsOptions() {
  */
 function createApp(prisma, ai = null) {
   const app = express();
+  const foodEstimateService = createFoodEstimateService();
   app.disable('x-powered-by');
 
   app.use(requestContext);
@@ -64,7 +65,7 @@ function createApp(prisma, ai = null) {
   app.use('/auth', authRateLimiter, createAuthRoutes(createAuthController(prisma)));
   app.use('/health', createHealthRoutes({
     geminiConfigured: Boolean(ai),
-    usdaConfigured: Boolean(process.env.USDA_API_KEY && process.env.USDA_API_KEY !== 'DEMO_KEY'),
+    usdaConfigured: Boolean(process.env.USDA_API_KEY || process.env.NODE_ENV === 'development'),
   }));
   app.use('/profile', createProfileRoutes(createProfileController(prisma)));
   app.use('/calorie-target', createCalorieRoutes(createCalorieController(prisma)));
@@ -72,8 +73,8 @@ function createApp(prisma, ai = null) {
   app.use('/suggestions', createSuggestionRoutes(createSuggestionController(createSuggestionService({ prisma, ai }))));
   app.use('/logs', createLogRoutes(createLogController(prisma)));
   app.use('/foods', createFoodRoutes(createFoodController({
-    foodEstimateService: createFoodEstimateService(),
-    mealAgentService: createMealAgentService({ ai }),
+    foodEstimateService,
+    mealAgentService: createMealAgentService({ ai, foodEstimateService }),
   })));
   app.use('/progress', createProgressRoutes(createProgressController(prisma)));
 

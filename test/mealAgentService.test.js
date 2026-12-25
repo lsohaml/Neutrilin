@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createMealAgentService, SYSTEM_INSTRUCTION, RESPONSE_SCHEMA, validateImage } = require('../src/services/mealAgentService');
+const { createMealAgentService, SYSTEM_INSTRUCTION, RESPONSE_SCHEMA, validateImage, offlineFoodEstimate, referenceLookupInput } = require('../src/services/mealAgentService');
 
 function mealResponse(overrides = {}) {
   return {
@@ -78,6 +78,52 @@ test('offline food catalog estimates a bowl of lentil soup instead of showing th
   assert.equal(result.items[0].quantity, '1 bowl (~1.5 cups)');
   assert.equal(result.totals.calories, 210);
   assert.match(result.sources[0].title, /Rutgers/);
+});
+
+test('offline food estimates handle plural names, common amount styles, and mixed foods', () => {
+  const idlis = offlineFoodEstimate('two idlis', '');
+  assert.equal(idlis.totals.calories, 116);
+  assert.equal(idlis.items[0].quantity, '2 servings');
+
+  const soup = offlineFoodEstimate('half a bowl of lentil soup', '');
+  assert.equal(soup.totals.calories, 105);
+
+  const mixed = offlineFoodEstimate('two bananas and one apple', '');
+  assert.equal(mixed.items.length, 2);
+  assert.equal(mixed.totals.calories, 305);
+});
+
+test('meal agent validates an attached image before using an offline text estimate', async () => {
+  await assert.rejects(
+    createMealAgentService({ ai: null }).analyze({
+      description: 'rice',
+      image: { mimeType: 'image/png', data: Buffer.from('not a png').toString('base64') },
+    }),
+    /does not match its image type/,
+  );
+});
+
+test('text-only foods use the online reference lookup when the language model is unavailable', async () => {
+  let lookup;
+  const service = createMealAgentService({
+    ai: null,
+    foodEstimateService: {
+      estimate: async (input) => {
+        lookup = input;
+        return {
+          quantityText: input.quantity,
+          options: [{
+            fdcId: 123, name: 'Apples, raw, with skin', portionGrams: 182,
+            calories: 95, proteinG: 0.5, carbsG: 25, fatG: 0.3, fiberG: 4.4, sugarG: 19,
+          }],
+        };
+      },
+    },
+  });
+  const result = await service.analyze({ description: 'I had an apple for breakfast' });
+  assert.deepEqual(lookup, { food: 'apple', quantity: '1 medium' });
+  assert.equal(result.totals.calories, 95);
+  assert.match(result.sources[0].url, /food-details\/123/);
 });
 
 test('a stated pani puri piece count proceeds to the estimator', async () => {
