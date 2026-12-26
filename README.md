@@ -1,5 +1,7 @@
 # Neutrilin
 
+**Live website:** [Open Neutrilin on GitHub Pages](https://lsohaml.github.io/Neutrilin/) *(update this URL after publishing the Pages site)*
+
 Demo health-assistant API. It stores account and health-profile data, so it is deliberately marked **demo only** until production security, privacy, encryption, consent, retention, and applicable regulatory requirements are designed and reviewed.
 
 ## Prompt 1 setup
