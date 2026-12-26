@@ -1,10 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { CalendarDays, CircleCheck } from 'lucide-react';
 import { api, clearStoredSession, getStoredSession, setStoredSession } from './api';
 import Sidebar, { MobileNav } from './components/Sidebar';
 import BrandLockup, { BrandMark } from './components/Brand';
 import './index.css';
+
+const usesGitHubPages = import.meta.env.VITE_GITHUB_PAGES === 'true';
+const Router = usesGitHubPages ? HashRouter : BrowserRouter;
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Insights = lazy(() => import('./pages/Insights'));
@@ -227,7 +230,7 @@ export default function App() {
   }
 
   return (
-    <BrowserRouter>
+    <Router basename={usesGitHubPages ? undefined : import.meta.env.BASE_URL}>
       {user ? (
         <AuthenticatedShell user={user} onLogout={handleLogout} />
       ) : (
@@ -238,6 +241,6 @@ export default function App() {
         </Suspense>
       )}
       {splashVisible && <BootSplash leaving={splashLeaving} />}
-    </BrowserRouter>
+    </Router>
   );
 }

@@ -1,6 +1,6 @@
 # Neutrilin
 
-**Live website:** [Open Neutrilin on GitHub Pages](https://lsohaml.github.io/Neutrilin/) *(update this URL after publishing the Pages site)*
+**GitHub Pages:** [Open Neutrilin](https://lsohaml.github.io/Neutrilin/) *(available after the first Pages deployment completes)*
 
 Demo health-assistant API. It stores account and health-profile data, so it is deliberately marked **demo only** until production security, privacy, encryption, consent, retention, and applicable regulatory requirements are designed and reviewed.
 
@@ -41,9 +41,13 @@ Progress endpoints: `POST /progress/weight` logs a periodic weight; `GET /progre
 
 Deploy the API and UI separately. Set `CORS_ORIGIN` on the API to the deployed Neutrilin website URL, and set `VITE_API_BASE_URL` in the frontend to the deployed API URL. Use the respective `.env.example` files as starting points; never place server secrets in the frontend environment.
 
-### Recommended production deployment
+### GitHub Pages website
 
-Use a managed PostgreSQL provider such as Neon, deploy the Express API as a Render Web Service, and deploy `Neutrilin/NutriGuide` as a Vercel Vite project. For the API, use build command `npm ci && npx prisma migrate deploy && npm run build`, start command `npm start`, and health-check path `/health`. Configure `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `CORS_ORIGIN` as deployment secrets. In Vercel, set `VITE_API_BASE_URL` to the complete Render API URL, such as `https://neutrilin-api.onrender.com`.
+The workflow at `.github/workflows/pages.yml` builds the frontend and publishes it to GitHub Pages whenever frontend files change on `main`. In the repository settings, open **Settings → Pages** and select **GitHub Actions** as the build and deployment source. The first workflow run then publishes the URL shown above.
+
+GitHub Pages hosts only the frontend. Sign-in, meal saving, and nutrition services also need the API and database deployed. Once the API is online, add a repository Actions variable named `VITE_API_BASE_URL` with its full HTTPS URL. Without that variable and an online API, the page can open but app features that need saved data will not work.
+
+For the API, deploy the Express server as a Render Web Service and attach a managed PostgreSQL database. Configure `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `CORS_ORIGIN` as server environment values. Set `CORS_ORIGIN` to `https://lsohaml.github.io`. Use build command `npm ci && npx prisma migrate deploy && npm run build`, start command `npm start`, and health-check path `/health`.
 
 Run the initial API checks with `npm test`.
 
